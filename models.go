@@ -24,7 +24,7 @@ const (
 
 const context1M = 1_000_000
 
-// Models returns the cursor-agent catalogue, native route only.
+// Models returns the agent catalogue, native route only.
 func Models() []contracts.ModelSpec {
 	return []contracts.ModelSpec{
 		{ID: "auto", Label: "Auto", Arg: "auto", Route: contracts.RouteNative},

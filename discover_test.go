@@ -19,7 +19,7 @@ const fakeHangEnv = "HERRSCHER_FAKE_CURSOR_HANG"
 
 func fakeCursorAgent(t *testing.T, body string) string {
 	t.Helper()
-	script := filepath.Join(t.TempDir(), "cursor-agent")
+	script := filepath.Join(t.TempDir(), "agent")
 	if err := os.WriteFile(script, []byte("#!/bin/sh\n"+body+"\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestDiscoverOtherFailureIsAnError(t *testing.T) {
 }
 
 func TestDiscoverIgnoresStatusAndLabelledNoise(t *testing.T) {
-	body := `printf '%s\n' "Loading models..." "Usage:" "Retrying" "Retrying in 2s" "Warning - rate limited" "Error - quota exceeded" "Tip - run cursor-agent login" "Note - see docs" "Models - available" "composer-2 - Composer 2" "gpt-5-mini - GPT-5 mini"`
+	body := `printf '%s\n' "Loading models..." "Usage:" "Retrying" "Retrying in 2s" "Warning - rate limited" "Error - quota exceeded" "Tip - run agent login" "Note - see docs" "Models - available" "composer-2 - Composer 2" "gpt-5-mini - GPT-5 mini"`
 	models, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: envWith(fakeCursorAgent(t, body))})
 	if err != nil {
 		t.Fatal(err)
@@ -172,7 +172,7 @@ func TestParseModelLineRejectsNoise(t *testing.T) {
 	for _, line := range []string{
 		"", "Available models", "Tip: use --model <id>", "Error: boom", "two words here", "Loading models...", "Usage:",
 		"Retrying", "retrying", "Retrying in 2s", "No models available", "gpt-5-mini",
-		"Warning - rate limited", "Error - quota exceeded", "Tip - run cursor-agent login", "Note - see docs", "Models - available",
+		"Warning - rate limited", "Error - quota exceeded", "Tip - run agent login", "Note - see docs", "Models - available",
 	} {
 		if _, ok := parseModelLine(line); ok {
 			t.Fatalf("line %q parsed as a model", line)

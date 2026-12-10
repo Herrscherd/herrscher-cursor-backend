@@ -1,11 +1,11 @@
 # herrscher-cursor-backend
 
 **Cursor Agent CLI as a Herrscher backend.** It turns an inbound prompt into a
-reply by running the locally installed `cursor-agent` binary headless
+reply by running the locally installed `agent` binary headless
 (`-p --output-format json|stream-json`).
 
 It is not an API client. It holds no key and reaches no Cursor endpoint itself.
-Authentication belongs to your `cursor-agent` install, via `cursor-agent login`.
+Authentication belongs to your Cursor CLI install, via `agent login`.
 
 Category: backend, the model edge. Ports: `contracts.Backend`, and
 `contracts.ResumeAware` in stream mode. Status: live.
@@ -24,7 +24,7 @@ command older than that fetches it on first use.
 
 | Setting | Default | What it is |
 |---|---|---|
-| `CURSOR_CMD` | `cursor-agent` | the binary to run |
+| `CURSOR_CMD` | `agent` | the binary to run |
 | `CURSOR_MODEL` | | the model a session gets when it names none |
 | `CURSOR_STREAM` | `true` | `true` selects stream mode; `false`, `0` or `off` select oneshot. Any other value fails the factory at start. |
 | `CURSOR_DIR` | | the working directory the CLI runs in |
@@ -119,7 +119,7 @@ The sets belong to one turn and are dropped with it. A call still open when the
 turn ends, whether on the turn's `result` event, on an error or on an
 interruption, stays `started` with no `tool_done`. There is no reset: the
 contract's reset, which opens a new run in which a call ID may come back, is not
-implemented, because no reset has been observed from cursor-agent. A call ID
+implemented, because no reset has been observed from agent. A call ID
 that returns in a later turn is therefore a new call.
 
 A `tool` line with no `call_id` keeps only the legacy `Tool` and `Detail`
@@ -133,7 +133,7 @@ the blocks apart. Unlike the claude backend, which trims each block's text, this
 backend emits the text as it arrives: a block that ends with a newline, followed
 by another block, gives three line breaks at the join.
 
-Unlike a persistent-process backend, `cursor-agent` exits after every headless
+Unlike a persistent-process backend, `agent` exits after every headless
 turn, so continuity comes from the session id in the `result` event. It is stored
 and replayed as `--resume` on the next turn, and exposed via `ResumeToken()`. The
 host persists it and feeds it back through the `resume` setting at construction,
@@ -170,17 +170,17 @@ direct child is killed.
 ## Health and limits
 
 `Plugin.Probe` checks the login of the native account without a live backend and
-without a turn. It runs `cursor-agent status --format json`, which reads the
+without a turn. It runs `status --format json` through the `cmd` setting, which reads the
 stored tokens and asks Cursor who they belong to (`GetMe`, about half a second).
 The command is the `cmd` setting, else `CURSOR_CMD` from the account
-environment, else `cursor-agent`.
+environment, else `agent`.
 
 | What `status` says | State | Detail | Remedy |
 |---|---|---|---|
 | authenticated, with an email | `ok` | `health.signed_in_as` (the email) | |
 | authenticated, without an email | `ok` | `health.connected` | |
-| authenticated, but the account lookup failed | `degraded` | `health.unreachable` (`account check failed`) | run `cursor-agent login` |
-| not logged in, or a refresh token missing | `off` | `health.not_logged_in` | run `cursor-agent login` |
+| authenticated, but the account lookup failed | `degraded` | `health.unreachable` (`account check failed`) | run `<cmd> login` |
+| not logged in, or a refresh token missing | `off` | `health.not_logged_in` | run `<cmd> login` |
 | the binary is not installed | `off` | `health.unreachable` (`command not found`) | |
 | the deadline passed | `degraded` | `health.unreachable` (`timeout`) | |
 | a failing exit, or an output it cannot read | `down` | `health.unreachable` (the exit status, or `unreadable status`) | |
@@ -201,7 +201,7 @@ the host accounts store, so only the native account is probed. The Windows job d
 tests, which use a fake `sh` binary. The Windows job runs the deadline test, which
 reaches `taskkill /T /F` without asserting that the tree died.
 
-`Plugin.Limits` is nil: `cursor-agent` exposes no usage limit without a turn
+`Plugin.Limits` is nil: `agent` exposes no usage limit without a turn
 (`about` gives the plan name, not the quota).
 
 ## Compaction
@@ -227,7 +227,7 @@ headless caller can drive.
 `Models` (`models.go`) is published through `Manifest.Models`, so the host can
 read this backend's catalog without instantiating it.
 
-Every entry is route `native`. `cursor-agent` answers on the login of the local
+Every entry is route `native`. `agent` answers on the login of the local
 install, and there is no way to point it at the product's gateway. A host running
 under the `gateway-only` route policy therefore filters the whole catalog out and
 cursor disappears from the selector entirely. That is intended, not a packaging
@@ -268,8 +268,8 @@ What the catalog does not model:
   and $18. The catalog models only the Grok 4.7 row.
 - Sonnet 5.5 and Grok 4.6. The table lists Sonnet 5.5 at $2 input, $0.1 cached
   input, $2.5 cache write, $10 output and a 1M context, and Grok 4.6 at $2, $0.5 and
-  $6 with no window. Neither is in this catalog, because their `cursor-agent` IDs
-  could not be confirmed: `cursor-agent models` needs a login to list them. Both are
+  $6 with no window. Neither is in this catalog, because their `agent` IDs
+  could not be confirmed: `agent models` needs a login to list them. Both are
   added once their IDs are confirmed.
 
 ## Development

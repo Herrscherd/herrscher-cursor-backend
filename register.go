@@ -20,7 +20,7 @@ func init() {
 			Category: contracts.CategoryBackend,
 			Status:   contracts.StatusLive,
 			Config: []contracts.Setting{
-				{Key: "cmd", Env: "CURSOR_CMD", Help: "base command to run Cursor Agent", Default: "cursor-agent"},
+				{Key: "cmd", Env: "CURSOR_CMD", Help: "base command to run Cursor Agent", Default: defaultCmd},
 				{Key: "model", Env: "CURSOR_MODEL", Help: "model override"},
 				{Key: "stream", Env: "CURSOR_STREAM", Help: "resume-based stream mode (false, 0 or off to disable)", Default: "true"},
 				{Key: "dir", Env: "CURSOR_DIR", Help: "working directory"},
@@ -30,11 +30,12 @@ func init() {
 			Models: Models(),
 			Capabilities: contracts.Capabilities{
 				Gate:    contracts.GrainNone,
-				GateWhy: "cursor-agent exposes no permission hook",
+				GateWhy: "agent exposes no permission hook",
 			},
 		},
-		Discover: discover,
-		Probe:    probe,
+		Declaration: backendDeclaration(),
+		Discover:    discover,
+		Probe:       probe,
 		Backend: func(ctx context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
 			kind, err := backendKindSetting(cfg)
 			if err != nil {

@@ -106,6 +106,17 @@ func TestProbeRemedyLeavesTheCommandFlagsOut(t *testing.T) {
 	}
 }
 
+func TestProbeRemedyFollowsAConfiguredCommand(t *testing.T) {
+	custom := filepath.Join(t.TempDir(), "my-cursor")
+	if err := os.WriteFile(custom, []byte("#!/bin/sh\n"+printed(statusLoggedOut)+"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	report := runProbe(t, contracts.ProbeAccess{Config: probeConfig(custom)})
+	if remedy := textArg(report.Remedy, "Command"); remedy != custom+" login" {
+		t.Fatalf("remedy command = %q, want %q", remedy, custom+" login")
+	}
+}
+
 func TestProbeAccountCheckFailureIsDegraded(t *testing.T) {
 	report := runProbe(t, contracts.ProbeAccess{Config: probeConfig(fakeCursorFor(t, statusNoDetails, "exit 9"))})
 	if report.State != contracts.HealthDegraded || report.Detail.Code != contracts.CodeHealthUnreachable {
@@ -148,11 +159,25 @@ func TestProbeMissingBinaryIsOff(t *testing.T) {
 	}
 }
 
-func TestProbeWithoutCommandOrGetenvLooksUpCursorAgentOnPath(t *testing.T) {
+func TestProbeWithoutCommandOrGetenvLooksUpAgentOnPath(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	report := runProbe(t, contracts.ProbeAccess{})
 	if report.State != contracts.HealthOff || textArg(report.Detail, "Reason") != reasonCommandNotFound {
 		t.Fatalf("report = %+v, want off command not found", report)
+	}
+}
+
+func TestProbeWithoutCommandRunsAgentStatus(t *testing.T) {
+	dir := t.TempDir()
+	body := `if [ "$1" = status ] && [ "$2" = --format ] && [ "$3" = json ]; then ` + printed(statusSignedIn) + `; exit 0; fi
+exit 9`
+	if err := os.WriteFile(filepath.Join(dir, "agent"), []byte("#!/bin/sh\n"+body+"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	report := runProbe(t, contracts.ProbeAccess{})
+	if report.State != contracts.HealthOK || report.Detail.Code != contracts.CodeHealthSignedInAs {
+		t.Fatalf("report = %+v, want ok signed in through agent status", report)
 	}
 }
 
@@ -255,7 +280,7 @@ func TestProbeDeepSkipsTheTurnWhenNotLoggedIn(t *testing.T) {
 func TestRegisteredPluginProbesAndReadsNoLimits(t *testing.T) {
 	plugin := cursorPlugin(t)
 	if plugin.Limits != nil {
-		t.Fatal("cursor declares a limit reader, but cursor-agent exposes no limits without a turn")
+		t.Fatal("cursor declares a limit reader, but agent exposes no limits without a turn")
 	}
 	if plugin.Probe == nil {
 		t.Fatal("cursor registered no probe")

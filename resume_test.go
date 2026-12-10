@@ -16,7 +16,7 @@ func TestStreamResponderResumeToken(t *testing.T) {
 }
 
 func TestNewBackendThreadsResumeID(t *testing.T) {
-	b, err := NewBackend(t.Context(), Config{Kind: BackendKindStream, Cmd: "cursor-agent", ResumeID: "x"})
+	b, err := NewBackend(t.Context(), Config{Kind: BackendKindStream, Cmd: "agent", ResumeID: "x"})
 	if err != nil {
 		t.Fatal(err)
 	}

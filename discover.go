@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	defaultDiscoverCmd = "cursor-agent"
+	defaultDiscoverCmd = "agent"
 	authRequiredText   = "authentication required"
 	boundedWaitDelay   = 2 * time.Second
 	boundedOutputMax   = 256 << 10
@@ -49,7 +49,7 @@ func discover(ctx context.Context, access contracts.DiscoveryAccess) ([]contract
 		return nil, nil
 	}
 	if runErr != nil {
-		return nil, fmt.Errorf("cursor-agent models: %w", runErr)
+		return nil, fmt.Errorf("agent models: %w", runErr)
 	}
 	if output.stdout.exceeded {
 		return nil, &OutputTooLargeError{Limit: boundedOutputMax}
