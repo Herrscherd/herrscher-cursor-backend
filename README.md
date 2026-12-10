@@ -179,8 +179,8 @@ environment, else `agent`.
 |---|---|---|---|
 | authenticated, with an email | `ok` | `health.signed_in_as` (the email) | |
 | authenticated, without an email | `ok` | `health.connected` | |
-| authenticated, but the account lookup failed | `degraded` | `health.unreachable` (`account check failed`) | run `agent login` |
-| not logged in, or a refresh token missing | `off` | `health.not_logged_in` | run `agent login` |
+| authenticated, but the account lookup failed | `degraded` | `health.unreachable` (`account check failed`) | run `<cmd> login` |
+| not logged in, or a refresh token missing | `off` | `health.not_logged_in` | run `<cmd> login` |
 | the binary is not installed | `off` | `health.unreachable` (`command not found`) | |
 | the deadline passed | `degraded` | `health.unreachable` (`timeout`) | |
 | a failing exit, or an output it cannot read | `down` | `health.unreachable` (the exit status, or `unreadable status`) | |

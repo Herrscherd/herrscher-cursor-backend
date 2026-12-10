@@ -18,7 +18,6 @@ const (
 	loginStatusPartial         = "partially-authenticated"
 	loginStatusUnauthenticated = "unauthenticated"
 	deepProbePrompt            = "Reply with the single word OK."
-	loginCommand               = "agent login"
 	rateLimitText              = "rate limit"
 	reasonTimeout              = "timeout"
 	reasonCanceled             = "canceled"
@@ -75,28 +74,28 @@ func statusReport(ctx context.Context, base []string) (contracts.ProbeReport, bo
 	if json.Unmarshal(output.stdout.data.Bytes(), &status) != nil {
 		return unreachableReport(contracts.HealthDown, reasonUnreadableStatus), false
 	}
-	return loginReport(status)
+	return loginReport(status, base)
 }
 
-func loginReport(status loginStatus) (contracts.ProbeReport, bool) {
+func loginReport(status loginStatus, base []string) (contracts.ProbeReport, bool) {
 	switch status.Status {
 	case loginStatusAuthenticated:
-		return signedInReport(status), true
+		return signedInReport(status, base), true
 	case loginStatusPartial, loginStatusUnauthenticated:
 		return contracts.ProbeReport{
 			State:  contracts.HealthOff,
 			Detail: contracts.Notice{Code: contracts.CodeHealthNotLoggedIn},
-			Remedy: loginRemedy(),
+			Remedy: loginRemedy(base),
 		}, false
 	}
 	return unreachableReport(contracts.HealthDown, reasonUnreadableStatus), false
 }
 
-func signedInReport(status loginStatus) contracts.ProbeReport {
+func signedInReport(status loginStatus, base []string) contracts.ProbeReport {
 	switch {
 	case status.UserInfo == nil:
 		report := unreachableReport(contracts.HealthDegraded, reasonAccountCheckFailed)
-		report.Remedy = loginRemedy()
+		report.Remedy = loginRemedy(base)
 		return report
 	case status.UserInfo.Email != "":
 		return contracts.ProbeReport{
@@ -138,7 +137,7 @@ func deepFailure(ctx context.Context, base []string, config contracts.PluginConf
 		return contracts.ProbeReport{
 			State:  contracts.HealthDown,
 			Detail: contracts.Notice{Code: contracts.CodeHealthCredentialsRefused},
-			Remedy: loginRemedy(),
+			Remedy: loginRemedy(base),
 		}, true
 	case output.mentions(rateLimitText):
 		return contracts.ProbeReport{State: contracts.HealthDegraded, Detail: contracts.Notice{Code: contracts.CodeHealthRateLimited}}, true
@@ -180,6 +179,6 @@ func unreachableReport(state contracts.HealthState, reason string) contracts.Pro
 	}
 }
 
-func loginRemedy() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeHealthRemedyRun, Args: []contracts.Arg{contracts.Text("Command", loginCommand)}}
+func loginRemedy(base []string) contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeHealthRemedyRun, Args: []contracts.Arg{contracts.Text("Command", base[0]+" login")}}
 }
