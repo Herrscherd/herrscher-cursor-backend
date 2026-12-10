@@ -11,7 +11,8 @@ func backendDeclaration() *contracts.BackendDeclaration {
 		Status:    []string{defaultCmd, "status"},
 		Workspace: workspacePreparer{},
 		Owned: contracts.OwnedPaths{
-			Worktree: []string{mcpConfigRelative, agentsFileRelative},
+			Worktree:    []string{mcpConfigRelative, agentsFileRelative},
+			Overwritten: []string{agentsFileRelative},
 		},
 	}
 }
