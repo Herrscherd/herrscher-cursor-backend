@@ -20,7 +20,7 @@ func init() {
 			Category: contracts.CategoryBackend,
 			Status:   contracts.StatusLive,
 			Config: []contracts.Setting{
-				{Key: "cmd", Env: "CURSOR_CMD", Help: "base command to run Cursor Agent", Default: "agent"},
+				{Key: "cmd", Env: "CURSOR_CMD", Help: "base command to run Cursor Agent", Default: defaultCmd},
 				{Key: "model", Env: "CURSOR_MODEL", Help: "model override"},
 				{Key: "stream", Env: "CURSOR_STREAM", Help: "resume-based stream mode (false, 0 or off to disable)", Default: "true"},
 				{Key: "dir", Env: "CURSOR_DIR", Help: "working directory"},
