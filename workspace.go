@@ -79,7 +79,8 @@ type mcpEntry struct {
 
 func writeMCPConfig(root *os.Root, servers []contracts.MCPServer) error {
 	document := mcpDocument{MCPServers: make(map[string]mcpEntry, len(servers))}
-	for _, server := range servers {
+	for idx := range servers {
+		server := &servers[idx]
 		if server.Disabled {
 			continue
 		}
@@ -96,7 +97,7 @@ func writeMCPConfig(root *os.Root, servers []contracts.MCPServer) error {
 	return writeWorkspaceFile(root, mcpConfigRelative, content)
 }
 
-func mcpEntryOf(server contracts.MCPServer) (mcpEntry, error) {
+func mcpEntryOf(server *contracts.MCPServer) (mcpEntry, error) {
 	switch {
 	case server.Command != "":
 		return mcpEntry{Command: server.Command, Args: server.Args, Env: server.Env}, nil
