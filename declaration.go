@@ -8,6 +8,10 @@ func backendDeclaration() *contracts.BackendDeclaration {
 			Command: []string{defaultCmd, "login"},
 			Form:    contracts.LoginBrowser,
 		},
-		Status: []string{defaultCmd, "status"},
+		Status:    []string{defaultCmd, "status"},
+		Workspace: workspacePreparer{},
+		Owned: contracts.OwnedPaths{
+			Worktree: []string{mcpConfigRelative, agentsFileRelative},
+		},
 	}
 }
