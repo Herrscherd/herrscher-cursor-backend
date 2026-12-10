@@ -92,8 +92,8 @@ func TestProbeNotLoggedInIsOffWithTheLoginRemedy(t *testing.T) {
 		if report.State != contracts.HealthOff || report.Detail.Code != contracts.CodeHealthNotLoggedIn {
 			t.Errorf("status %s: report = %+v, want off not logged in", status, report)
 		}
-		if report.Remedy.Code != contracts.CodeHealthRemedyRun || textArg(report.Remedy, "Command") != command+" login" {
-			t.Errorf("status %s: remedy = %+v, want %s login", status, report.Remedy, command)
+		if report.Remedy.Code != contracts.CodeHealthRemedyRun || textArg(report.Remedy, "Command") != loginCommand {
+			t.Errorf("status %s: remedy = %+v, want %s", status, report.Remedy, loginCommand)
 		}
 	}
 }
@@ -101,8 +101,8 @@ func TestProbeNotLoggedInIsOffWithTheLoginRemedy(t *testing.T) {
 func TestProbeRemedyLeavesTheCommandFlagsOut(t *testing.T) {
 	command := fakeCursorAgent(t, printed(statusLoggedOut))
 	report := runProbe(t, contracts.ProbeAccess{Config: probeConfig(command + " --api-key secret")})
-	if remedy := textArg(report.Remedy, "Command"); remedy != command+" login" {
-		t.Fatalf("remedy command = %q, want %q", remedy, command+" login")
+	if remedy := textArg(report.Remedy, "Command"); remedy != loginCommand {
+		t.Fatalf("remedy command = %q, want %q", remedy, loginCommand)
 	}
 }
 

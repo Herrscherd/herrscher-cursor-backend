@@ -5,7 +5,7 @@ reply by running the locally installed `cursor-agent` binary headless
 (`-p --output-format json|stream-json`).
 
 It is not an API client. It holds no key and reaches no Cursor endpoint itself.
-Authentication belongs to your `cursor-agent` install, via `cursor-agent login`.
+Authentication belongs to your Cursor CLI install, via `agent login`.
 
 Category: backend, the model edge. Ports: `contracts.Backend`, and
 `contracts.ResumeAware` in stream mode. Status: live.
@@ -170,7 +170,7 @@ direct child is killed.
 ## Health and limits
 
 `Plugin.Probe` checks the login of the native account without a live backend and
-without a turn. It runs `cursor-agent status --format json`, which reads the
+without a turn. It runs `status --format json` through the `cmd` setting, which reads the
 stored tokens and asks Cursor who they belong to (`GetMe`, about half a second).
 The command is the `cmd` setting, else `CURSOR_CMD` from the account
 environment, else `cursor-agent`.
@@ -179,8 +179,8 @@ environment, else `cursor-agent`.
 |---|---|---|---|
 | authenticated, with an email | `ok` | `health.signed_in_as` (the email) | |
 | authenticated, without an email | `ok` | `health.connected` | |
-| authenticated, but the account lookup failed | `degraded` | `health.unreachable` (`account check failed`) | run `cursor-agent login` |
-| not logged in, or a refresh token missing | `off` | `health.not_logged_in` | run `cursor-agent login` |
+| authenticated, but the account lookup failed | `degraded` | `health.unreachable` (`account check failed`) | run `agent login` |
+| not logged in, or a refresh token missing | `off` | `health.not_logged_in` | run `agent login` |
 | the binary is not installed | `off` | `health.unreachable` (`command not found`) | |
 | the deadline passed | `degraded` | `health.unreachable` (`timeout`) | |
 | a failing exit, or an output it cannot read | `down` | `health.unreachable` (the exit status, or `unreadable status`) | |

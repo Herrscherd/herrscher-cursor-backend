@@ -18,6 +18,7 @@ const (
 	loginStatusPartial         = "partially-authenticated"
 	loginStatusUnauthenticated = "unauthenticated"
 	deepProbePrompt            = "Reply with the single word OK."
+	loginCommand               = "agent login"
 	rateLimitText              = "rate limit"
 	reasonTimeout              = "timeout"
 	reasonCanceled             = "canceled"
@@ -85,7 +86,7 @@ func loginReport(status loginStatus, base []string) (contracts.ProbeReport, bool
 		return contracts.ProbeReport{
 			State:  contracts.HealthOff,
 			Detail: contracts.Notice{Code: contracts.CodeHealthNotLoggedIn},
-			Remedy: loginRemedy(base),
+			Remedy: loginRemedy(),
 		}, false
 	}
 	return unreachableReport(contracts.HealthDown, reasonUnreadableStatus), false
@@ -95,7 +96,7 @@ func signedInReport(status loginStatus, base []string) contracts.ProbeReport {
 	switch {
 	case status.UserInfo == nil:
 		report := unreachableReport(contracts.HealthDegraded, reasonAccountCheckFailed)
-		report.Remedy = loginRemedy(base)
+		report.Remedy = loginRemedy()
 		return report
 	case status.UserInfo.Email != "":
 		return contracts.ProbeReport{
@@ -137,7 +138,7 @@ func deepFailure(ctx context.Context, base []string, config contracts.PluginConf
 		return contracts.ProbeReport{
 			State:  contracts.HealthDown,
 			Detail: contracts.Notice{Code: contracts.CodeHealthCredentialsRefused},
-			Remedy: loginRemedy(base),
+			Remedy: loginRemedy(),
 		}, true
 	case output.mentions(rateLimitText):
 		return contracts.ProbeReport{State: contracts.HealthDegraded, Detail: contracts.Notice{Code: contracts.CodeHealthRateLimited}}, true
@@ -179,6 +180,6 @@ func unreachableReport(state contracts.HealthState, reason string) contracts.Pro
 	}
 }
 
-func loginRemedy(base []string) contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeHealthRemedyRun, Args: []contracts.Arg{contracts.Text("Command", base[0]+" login")}}
+func loginRemedy() contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeHealthRemedyRun, Args: []contracts.Arg{contracts.Text("Command", loginCommand)}}
 }
