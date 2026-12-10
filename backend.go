@@ -41,7 +41,7 @@ const (
 const (
 	oneShotKindText = "oneshot"
 	streamKindText  = "stream"
-	defaultCmd      = "cursor-agent"
+	defaultCmd      = "agent"
 	maxStreamLine   = 16 << 20
 )
 
@@ -125,7 +125,7 @@ func resolveBackend(config Config) BackendKind {
 }
 
 // NewBackend builds a configured Cursor Agent backend. Config.Cmd is split on
-// spaces, and an empty Cmd runs cursor-agent. It does not start Cursor Agent.
+// spaces, and an empty Cmd runs agent. It does not start Cursor Agent.
 //
 // It returns an [*UnknownBackendKindError] when Config.Kind is neither zero nor
 // a defined kind.

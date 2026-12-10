@@ -43,10 +43,10 @@ func TestManifestDeclaresNoCompactor(t *testing.T) {
 
 func TestRespondersDoNotImplementCompactor(t *testing.T) {
 	if _, ok := any(&streamResponder{}).(contracts.Compactor); ok {
-		t.Fatal("streamResponder implements contracts.Compactor, but cursor-agent offers no compaction a headless caller can drive")
+		t.Fatal("streamResponder implements contracts.Compactor, but agent offers no compaction a headless caller can drive")
 	}
 	if _, ok := any(&oneShotResponder{}).(contracts.Compactor); ok {
-		t.Fatal("oneShotResponder implements contracts.Compactor, but cursor-agent offers no compaction a headless caller can drive")
+		t.Fatal("oneShotResponder implements contracts.Compactor, but agent offers no compaction a headless caller can drive")
 	}
 }
 

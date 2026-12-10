@@ -92,7 +92,7 @@ func (proc *turnProcess) reap() {
 }
 
 func killAfterTreeFailure(process *os.Process, treeErr error) error {
-	slog.Warn("taskkill failed, killing the cursor-agent process only", "error", treeErr)
+	slog.Warn("taskkill failed, killing the agent process only", "error", treeErr)
 	err := process.Kill()
 	if err != nil && !errors.Is(err, os.ErrProcessDone) {
 		return err

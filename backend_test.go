@@ -104,7 +104,7 @@ func assertNoPromptInArgv(t *testing.T, argv []string, secrets ...string) {
 func writeCursorStub(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	stub := filepath.Join(dir, "cursor-agent-stub")
+	stub := filepath.Join(dir, "agent-stub")
 	script := `#!/bin/sh
 printf '%s\0' "$@" > "$CURSOR_STUB_ARGV"
 stdin=$(cat)
@@ -139,8 +139,8 @@ func assertContainsArgs(t *testing.T, got []string, want ...string) {
 }
 
 func TestCursorArgv(t *testing.T) {
-	got := cursorArgv([]string{"cursor-agent"}, "gpt-5", "sess-1")
-	want := []string{"cursor-agent", "-p", "--output-format", "stream-json", "--model", "gpt-5", "--resume", "sess-1"}
+	got := cursorArgv([]string{"agent"}, "gpt-5", "sess-1")
+	want := []string{"agent", "-p", "--output-format", "stream-json", "--model", "gpt-5", "--resume", "sess-1"}
 	if strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Fatalf("argv = %v, want %v", got, want)
 	}
@@ -230,7 +230,7 @@ func sameSubagent(got, want *contracts.Subagent) bool {
 }
 
 func TestNewBackendSelection(t *testing.T) {
-	b, err := NewBackend(t.Context(), Config{Kind: BackendKindStream, Cmd: "cursor-agent"})
+	b, err := NewBackend(t.Context(), Config{Kind: BackendKindStream, Cmd: "agent"})
 	if err != nil {
 		t.Fatal(err)
 	}
