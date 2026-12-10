@@ -75,13 +75,13 @@ func statusReport(ctx context.Context, base []string) (contracts.ProbeReport, bo
 	if json.Unmarshal(output.stdout.data.Bytes(), &status) != nil {
 		return unreachableReport(contracts.HealthDown, reasonUnreadableStatus), false
 	}
-	return loginReport(status, base)
+	return loginReport(status)
 }
 
-func loginReport(status loginStatus, base []string) (contracts.ProbeReport, bool) {
+func loginReport(status loginStatus) (contracts.ProbeReport, bool) {
 	switch status.Status {
 	case loginStatusAuthenticated:
-		return signedInReport(status, base), true
+		return signedInReport(status), true
 	case loginStatusPartial, loginStatusUnauthenticated:
 		return contracts.ProbeReport{
 			State:  contracts.HealthOff,
@@ -92,7 +92,7 @@ func loginReport(status loginStatus, base []string) (contracts.ProbeReport, bool
 	return unreachableReport(contracts.HealthDown, reasonUnreadableStatus), false
 }
 
-func signedInReport(status loginStatus, base []string) contracts.ProbeReport {
+func signedInReport(status loginStatus) contracts.ProbeReport {
 	switch {
 	case status.UserInfo == nil:
 		report := unreachableReport(contracts.HealthDegraded, reasonAccountCheckFailed)
