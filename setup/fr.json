@@ -1,0 +1,27 @@
+[
+  {
+    "id": "cursor.setup.about",
+    "description": "Description of the Cursor backend module",
+    "other": "agent Cursor"
+  },
+  {
+    "id": "cursor.setup.key",
+    "description": "Label of the Cursor API key field",
+    "other": "clé API Cursor"
+  },
+  {
+    "id": "cursor.setup.key_hint",
+    "description": "Hint of the Cursor API key field",
+    "other": "Cursor, Settings, Integrations"
+  },
+  {
+    "id": "cursor.setup.probe",
+    "description": "Action that checks the Cursor setup",
+    "other": "vérifier agent"
+  },
+  {
+    "id": "cursor.setup.ok",
+    "description": "Probe result: agent is installed and a key is set",
+    "other": "agent trouvé, clé saisie"
+  }
+]
