@@ -34,6 +34,8 @@ func init() {
 			},
 		},
 		Declaration: backendDeclaration(),
+		Setup:       setupDeclaration(),
+		Catalog:     setupCatalog{},
 		Discover:    discover,
 		Probe:       probe,
 		Backend: func(ctx context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
