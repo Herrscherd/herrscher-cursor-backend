@@ -16,9 +16,11 @@ var ErrInvalidSetting = errors.New("invalid cursor setting")
 func init() {
 	contracts.Register(contracts.Plugin{
 		Manifest: contracts.Manifest{
-			Kind:     "cursor",
-			Category: contracts.CategoryBackend,
-			Status:   contracts.StatusLive,
+			Kind:        "cursor",
+			DisplayName: "Cursor",
+			Logo:        "cursor",
+			Category:    contracts.CategoryBackend,
+			Status:      contracts.StatusLive,
 			Config: []contracts.Setting{
 				{Key: "cmd", Env: "CURSOR_CMD", Help: "base command to run Cursor Agent", Default: defaultCmd},
 				{Key: "model", Env: "CURSOR_MODEL", Help: "model override"},

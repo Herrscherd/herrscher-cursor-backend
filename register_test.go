@@ -199,3 +199,16 @@ func TestRegisteredFactoryThreadsTheResumeSetting(t *testing.T) {
 		t.Fatalf("ResumeToken = %q, want sess-5", got)
 	}
 }
+
+func TestManifestDeclaresDisplayIdentity(t *testing.T) {
+	for _, p := range contracts.Default.Backends() {
+		if p.Manifest.Kind != "cursor" {
+			continue
+		}
+		if p.Manifest.DisplayName != "Cursor" || p.Manifest.Logo != "cursor" {
+			t.Fatalf("display identity = %q/%q, want Cursor/cursor", p.Manifest.DisplayName, p.Manifest.Logo)
+		}
+		return
+	}
+	t.Fatal("cursor did not self-register into contracts.Default")
+}
