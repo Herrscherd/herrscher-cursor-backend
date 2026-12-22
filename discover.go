@@ -102,8 +102,8 @@ func parseModelLine(line string) (contracts.ModelSpec, bool) {
 	if !isModelID(modelID) {
 		return contracts.ModelSpec{}, false
 	}
-	label, marker := splitMarker(after)
-	return contracts.ModelSpec{ID: modelID, Label: label, Arg: modelID, Route: contracts.RouteNative, Default: containsFold(marker, defaultMarker)}, true
+	name := splitMarker(after)
+	return contracts.ModelSpec{ID: modelID, Label: name.label, Arg: modelID, Route: contracts.RouteNative, Default: containsFold(name.marker, defaultMarker)}, true
 }
 
 func isModelID(modelID string) bool {
@@ -113,13 +113,18 @@ func isModelID(modelID string) bool {
 	return strings.ToLower(modelID) == modelID || strings.ContainsAny(modelID, "0123456789-")
 }
 
-func splitMarker(text string) (label, marker string) {
+type markedName struct {
+	label  string
+	marker string
+}
+
+func splitMarker(text string) markedName {
 	text = strings.TrimSpace(text)
 	index := strings.LastIndex(text, " (")
 	if index < 0 || !strings.HasSuffix(text, ")") {
-		return text, ""
+		return markedName{label: text}
 	}
-	return strings.TrimSpace(text[:index]), text[index:]
+	return markedName{label: strings.TrimSpace(text[:index]), marker: text[index:]}
 }
 
 func stripANSI(text string) string {
