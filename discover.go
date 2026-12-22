@@ -16,6 +16,7 @@ const (
 	authRequiredText   = "authentication required"
 	boundedWaitDelay   = 2 * time.Second
 	boundedOutputMax   = 256 << 10
+	defaultMarker      = "default"
 )
 
 var modelIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
@@ -101,7 +102,8 @@ func parseModelLine(line string) (contracts.ModelSpec, bool) {
 	if !isModelID(modelID) {
 		return contracts.ModelSpec{}, false
 	}
-	return contracts.ModelSpec{ID: modelID, Label: stripMarkers(after), Arg: modelID, Route: contracts.RouteNative}, true
+	name := splitMarker(after)
+	return contracts.ModelSpec{ID: modelID, Label: name.label, Arg: modelID, Route: contracts.RouteNative, Default: containsFold(name.marker, defaultMarker)}, true
 }
 
 func isModelID(modelID string) bool {
@@ -111,12 +113,18 @@ func isModelID(modelID string) bool {
 	return strings.ToLower(modelID) == modelID || strings.ContainsAny(modelID, "0123456789-")
 }
 
-func stripMarkers(text string) string {
+type markedName struct {
+	label  string
+	marker string
+}
+
+func splitMarker(text string) markedName {
 	text = strings.TrimSpace(text)
-	if index := strings.LastIndex(text, " ("); index >= 0 && strings.HasSuffix(text, ")") {
-		return strings.TrimSpace(text[:index])
+	index := strings.LastIndex(text, " (")
+	if index < 0 || !strings.HasSuffix(text, ")") {
+		return markedName{label: text}
 	}
-	return text
+	return markedName{label: strings.TrimSpace(text[:index]), marker: text[index:]}
 }
 
 func stripANSI(text string) string {

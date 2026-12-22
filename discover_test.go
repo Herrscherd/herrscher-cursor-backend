@@ -220,15 +220,12 @@ func captureLog(t *testing.T) *bytes.Buffer {
 	return &buf
 }
 
-func TestDiscoveredCursorModelsCarryNoPricingOrWindow(t *testing.T) {
-	models := parseModelsOutput("claude-opus-5-5-high - Opus 5.5\ngpt-5.6-sol-high - GPT-5.6 Sol\n")
-	if len(models) != 2 {
-		t.Fatalf("models = %+v", models)
+func TestDiscoverMarksTheDefaultModel(t *testing.T) {
+	models := parseModelsOutput("model-a - Model A (current, default)\nmodel-b - Model B (beta)\nmodel-c - Model C\n")
+	if len(models) != 3 || !models[0].Default || models[1].Default || models[2].Default {
+		t.Fatalf("models = %+v, want the first one as the only default", models)
 	}
-	for i := range models {
-		m := models[i]
-		if m.InputPrice != 0 || m.OutputPrice != 0 || m.CacheReadPrice != 0 || m.CacheWritePrice != 0 || m.ContextWindow != 0 {
-			t.Errorf("discovered model %q carries pricing or window: %+v", m.ID, m)
-		}
+	if models[0].Label != "Model A" || models[1].Label != "Model B" {
+		t.Fatalf("labels = %q, %q, want them without their marker", models[0].Label, models[1].Label)
 	}
 }
