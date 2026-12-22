@@ -226,8 +226,8 @@ headless caller can drive.
 
 No model is written in this module: `Plugin.Discover` runs `agent models` and
 reads its `id - label` lines, so a model Cursor adds appears without a release
-of the backend. A signed-out install lists nothing, without error. The model the
-listing marks as default is the `Default`.
+of the backend. A signed-out install answers `contracts.ErrSignedOut`. The model
+the listing marks as default is the `Default`.
 
 Every entry is route `native`. `agent` answers on the login of the local
 install, and there is no way to point it at the product's gateway. A host running
