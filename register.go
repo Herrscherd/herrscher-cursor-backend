@@ -29,7 +29,6 @@ func init() {
 				{Key: "kind", Env: "CURSOR_KIND", Help: "backend kind, oneshot or stream"},
 				{Key: "resume", Help: "session id to resume, fed by the host at construction, never set by an operator"},
 			},
-			Models: Models(),
 			Capabilities: contracts.Capabilities{
 				Gate:    contracts.GrainNone,
 				GateWhy: "agent exposes no permission hook",
