@@ -56,11 +56,11 @@ func TestDiscoverParsesListing(t *testing.T) {
 	}
 }
 
-func TestDiscoverAuthenticationRequiredIsSilent(t *testing.T) {
+func TestDiscoverReportsAnAccountToSignIn(t *testing.T) {
 	body := `printf '%s\n' "Error: Authentication required. Run 'agent login' to authenticate." >&2; exit 1`
 	models, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: envWith(fakeCursorAgent(t, body))})
-	if err != nil || models != nil {
-		t.Fatalf("discover = %v, %v; want nil, nil", models, err)
+	if !errors.Is(err, contracts.ErrSignedOut) || models != nil {
+		t.Fatalf("discover = %v, %v; want ErrSignedOut", models, err)
 	}
 }
 

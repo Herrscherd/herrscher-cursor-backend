@@ -47,7 +47,7 @@ func discover(ctx context.Context, access contracts.DiscoveryAccess) ([]contract
 	}
 	output, runErr := runBounded(ctx, []string{command, "models"}, "")
 	if output.mentions(authRequiredText) {
-		return nil, nil
+		return nil, contracts.ErrSignedOut
 	}
 	if runErr != nil {
 		return nil, fmt.Errorf("agent models: %w", runErr)
