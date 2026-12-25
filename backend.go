@@ -10,10 +10,11 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"slices"
 	"strings"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
+	"github.com/Herrscherd/herrscher-backend-kit/prompt"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -130,14 +131,14 @@ func resolveBackend(config Config) BackendKind {
 // It returns an [*UnknownBackendKindError] when Config.Kind is neither zero nor
 // a defined kind.
 func NewBackend(_ context.Context, config Config) (contracts.Backend, error) {
-	base := baseCommand(config.Cmd)
+	base := child.SplitCommand(config.Cmd, defaultCmd)
 	stderr := diagnosticsOutput(config)
 	kind := resolveBackend(config)
 	switch kind {
 	case BackendKindOneShot:
-		return &oneShotResponder{base: base, model: config.Model, dir: config.Dir, stderr: stderr, setDeadline: setReadDeadline}, nil
+		return &oneShotResponder{base: base, model: config.Model, dir: config.Dir, stderr: stderr}, nil
 	case BackendKindStream:
-		return &streamResponder{base: base, model: config.Model, dir: config.Dir, stderr: stderr, drain: drainPipe, setDeadline: setReadDeadline, session: config.ResumeID}, nil
+		return &streamResponder{base: base, model: config.Model, dir: config.Dir, stderr: stderr, session: config.ResumeID}, nil
 	}
 	return nil, &UnknownBackendKindError{Kind: kind.String()}
 }
@@ -150,11 +151,10 @@ func diagnosticsOutput(config Config) io.Writer {
 }
 
 type oneShotResponder struct {
-	base        []string
-	model       string
-	dir         string
-	stderr      io.Writer
-	setDeadline stdoutDeadline
+	base   []string
+	model  string
+	dir    string
+	stderr io.Writer
 }
 
 // OutputTooLargeError reports a oneshot turn whose stdout is longer than Limit
@@ -167,17 +167,17 @@ func (e *OutputTooLargeError) Error() string {
 	return fmt.Sprintf("cursor output is longer than %d bytes", e.Limit)
 }
 
-func (o *oneShotResponder) Respond(ctx context.Context, prompt contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
-	runCtx, stop := context.WithCancel(ctx)
-	defer stop()
-	proc, err := startTurn(runCtx, baseArgv(o.base, "json", o.model, ""), o.dir, turnInput(prompt), o.stderr, o.setDeadline)
+func (o *oneShotResponder) Respond(ctx context.Context, message contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
+	command := child.Command{Argv: baseArgv(o.base, "json", o.model, ""), Dir: o.dir}
+	run, err := command.Start(ctx, turnInput(message), o.stderr)
 	if err != nil {
 		return "", fmt.Errorf("cursor start: %w", err)
 	}
-	stdout, readErr := readOutput(proc, stop, func(out io.Reader) ([]byte, error) {
+	defer run.Stop()
+	stdout, readErr := child.Read(run, func(out io.Reader) ([]byte, error) {
 		return readBounded(out, maxOneShotOutput)
 	})
-	waitErr := errors.Join(proc.wait(), proc.closeStdout())
+	waitErr := run.Wait()
 	if readErr != nil {
 		return "", fmt.Errorf("cursor exec failed: %w", readErr)
 	}
@@ -189,7 +189,7 @@ func (o *oneShotResponder) Respond(ctx context.Context, prompt contracts.Prompt,
 
 func readBounded(pipe io.Reader, limit int64) ([]byte, error) {
 	data, readErr := io.ReadAll(io.LimitReader(pipe, limit+1))
-	if err := ignoreOwnCut(readErr); err != nil {
+	if err := child.IgnoreCut(readErr); err != nil {
 		return nil, err
 	}
 	if int64(len(data)) > limit {
@@ -200,16 +200,8 @@ func readBounded(pipe io.Reader, limit int64) ([]byte, error) {
 
 func (o *oneShotResponder) Close() error { return nil }
 
-func turnInput(p contracts.Prompt) string {
-	return withContext(p.Context, withAttachments(p.Content, p.Attachments))
-}
-
-func turnCommand(ctx context.Context, argv []string, dir string, stderr io.Writer) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	configureChild(cmd)
-	cmd.Dir = dir
-	cmd.Stderr = stderr
-	return cmd
+func turnInput(message contracts.Prompt) string {
+	return prompt.WithMemory(message.Context, prompt.WithAttachments(message.Content, prompt.AttachedImage, message.Attachments))
 }
 
 func parseResult(out string) string {
@@ -218,14 +210,6 @@ func parseResult(out string) string {
 		return event.Result
 	}
 	return strings.TrimSpace(out)
-}
-
-func baseCommand(cmd string) []string {
-	fields := strings.Fields(cmd)
-	if len(fields) == 0 {
-		return []string{defaultCmd}
-	}
-	return fields
 }
 
 func cursorArgv(base []string, model, resume string) []string {
@@ -308,9 +292,9 @@ func readTurn(reader *bufio.Reader, onEvent func(contracts.BackendEvent)) (turnR
 	var skipped int
 	var state turnState
 	for {
-		line, err := readLine(reader)
-		if _, isTooLong := errors.AsType[*LineTooLongError](err); isTooLong {
-			return turnResult{}, err
+		line, err := child.ReadLine(reader, maxStreamLine)
+		if errors.Is(err, child.ErrLineTooLong) {
+			return turnResult{}, &LineTooLongError{Limit: maxStreamLine}
 		}
 		if len(line) > 0 {
 			outcome := consumeLine(line, onEvent, &state)
@@ -323,20 +307,6 @@ func readTurn(reader *bufio.Reader, onEvent func(contracts.BackendEvent)) (turnR
 		}
 		if err != nil {
 			return turnResult{}, &StreamEndedError{Unparsable: skipped, Cause: err}
-		}
-	}
-}
-
-func readLine(reader *bufio.Reader) ([]byte, error) {
-	var line []byte
-	for {
-		chunk, err := reader.ReadSlice('\n')
-		if len(line)+len(chunk) > maxStreamLine {
-			return nil, &LineTooLongError{Limit: maxStreamLine}
-		}
-		line = append(line, chunk...)
-		if !errors.Is(err, bufio.ErrBufferFull) {
-			return line, err
 		}
 	}
 }

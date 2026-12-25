@@ -6,9 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -185,29 +183,6 @@ func TestParseModelLineAcceptsUppercaseWithDigitOrDash(t *testing.T) {
 		if _, ok := parseModelLine(line); !ok {
 			t.Fatalf("line %q refused as a model", line)
 		}
-	}
-}
-
-func TestStripANSIRemovesEscapes(t *testing.T) {
-	if got := stripANSI("\x1b[1;32mauto\x1b[0m - Auto"); got != "auto - Auto" {
-		t.Fatalf("stripANSI = %q", got)
-	}
-}
-
-func TestKillAfterTreeFailureLogsAndKillsProcess(t *testing.T) {
-	logged := captureLog(t)
-	cmd := exec.CommandContext(context.Background(), fakeHangingSelf(t), "models")
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	if err := killAfterTreeFailure(cmd.Process, errors.New("taskkill refused")); err != nil {
-		t.Fatal(err)
-	}
-	if waitErr := cmd.Wait(); waitErr == nil {
-		t.Fatal("process survived its kill")
-	}
-	if !strings.Contains(logged.String(), "taskkill failed") {
-		t.Fatalf("fallback kill not logged: %s", logged)
 	}
 }
 

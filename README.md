@@ -16,8 +16,8 @@ Category: backend, the model edge. Ports: `contracts.Backend`, and
 herrscher plugin add github.com/Herrscherd/herrscher-cursor-backend
 ```
 
-Building the module needs the Go toolchain go1.27.4: `go.mod` pins it with
-`toolchain go1.27.4` for the GO-2026-6859 advisory on `net/http`, and a `go`
+Building the module needs the Go toolchain go1.27.5: `go.mod` pins it with
+`toolchain go1.27.5` for the GO-2026-6859 advisory on `net/http`, and a `go`
 command older than that fetches it on first use.
 
 ## Configuration
@@ -153,7 +153,9 @@ returned error, because it may carry tokens. A line of stream output longer than
 than 16 MiB kills the child and ends the turn with an `OutputTooLargeError`, whose
 output is never returned. Both limits are the same cap.
 
-Each turn child starts in its own process group (`Setpgid`, in `process_unix.go`).
+The life of a turn child belongs to the package
+[`child`](https://pkg.go.dev/github.com/Herrscherd/herrscher-backend-kit/child) of
+herrscher-backend-kit. Each child starts in its own process group (`Setpgid`).
 The group is killed with `SIGKILL` as soon as the direct child exits, and again
 when a turn stops early (a read error, a `oneshot` cap, or the turn context), so
 a background process the CLI leaves behind dies with the turn. Output is drained
@@ -162,8 +164,8 @@ escaped the group (for example through `setsid`) and still holds stdout gets one
 second to finish; after that the read is cut short and the turn ends without
 error. This package does not kill such an escaped process. Because the child is
 in its own process group, a terminal Ctrl-C does not stop the child; the turn
-ends when the child exits or when its context is cancelled. Outside Unix
-(`process_other.go`) there is no process group: the child and its descendants
+ends when the child exits or when its context is cancelled. On Windows
+there is no process group: the child and its descendants
 are killed as a tree with `taskkill /T /F`; when `taskkill` fails, only the
 direct child is killed.
 
@@ -241,7 +243,7 @@ list knows and leaves the rest unknown.
 ## Development
 
 This module sits outside the parent `go.work`, so local commands need
-`GOWORK=off`. They run on the toolchain `go.mod` pins, go1.27.4. It has two
+`GOWORK=off`. They run on the toolchain `go.mod` pins, go1.27.5. It has two
 kinds of package:
 
 - the root `cursor` package, the plugin module compiled into the herrscher host;

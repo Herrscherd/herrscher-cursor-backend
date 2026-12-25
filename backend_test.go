@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher-backend-kit/prompt"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -27,12 +28,12 @@ func TestPromptDeliveredOnStdinNotArgv(t *testing.T) {
 
 	stub := writeCursorStub(t)
 	attachment := "/tmp/distinctive-attachment.png"
-	prompt := contracts.Prompt{
+	message := contracts.Prompt{
 		Content:     content,
 		Context:     memory,
 		Attachments: []string{attachment},
 	}
-	expectedStdin := withContext(memory, withAttachments(content, prompt.Attachments))
+	expectedStdin := prompt.WithMemory(memory, prompt.WithAttachments(content, prompt.AttachedImage, message.Attachments))
 
 	for _, tc := range []struct {
 		name   string
@@ -43,7 +44,7 @@ func TestPromptDeliveredOnStdinNotArgv(t *testing.T) {
 		{name: "stream", kind: BackendKindStream, format: "stream-json"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, argv := runStubTurn(t, tc.kind, stub, prompt, model)
+			got, argv := runStubTurn(t, tc.kind, stub, message, model)
 			wantResult := fmt.Sprintf("stdin-proof:%d:%x", len(expectedStdin), sha256Bytes(expectedStdin))
 			if got != wantResult {
 				t.Fatalf("result = %q, want %q (stdin was not delivered as expected)", got, wantResult)
@@ -54,7 +55,7 @@ func TestPromptDeliveredOnStdinNotArgv(t *testing.T) {
 	}
 }
 
-func runStubTurn(t *testing.T, kind BackendKind, stub string, prompt contracts.Prompt, model string) (string, []string) {
+func runStubTurn(t *testing.T, kind BackendKind, stub string, message contracts.Prompt, model string) (string, []string) {
 	t.Helper()
 	argvPath := filepath.Join(t.TempDir(), "argv")
 	t.Setenv("CURSOR_STUB_ARGV", argvPath)
@@ -63,7 +64,7 @@ func runStubTurn(t *testing.T, kind BackendKind, stub string, prompt contracts.P
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := backend.Respond(t.Context(), prompt, nil)
+	got, err := backend.Respond(t.Context(), message, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,14 +151,6 @@ func TestParseResult(t *testing.T) {
 	got := parseResult(`{"type":"result","subtype":"success","result":"done","session_id":"s"}`)
 	if got != "done" {
 		t.Fatalf("result = %q, want done", got)
-	}
-}
-
-func TestWithAttachments(t *testing.T) {
-	got := withAttachments("look", []string{"/tmp/a.png", "/tmp/b.png"})
-	want := "look\n\n[Attached image: /tmp/a.png]\n[Attached image: /tmp/b.png]"
-	if got != want {
-		t.Fatalf("attachments = %q, want %q", got, want)
 	}
 }
 
