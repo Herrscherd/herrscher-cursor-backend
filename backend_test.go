@@ -439,3 +439,29 @@ func FuzzConsumeLine(f *testing.F) {
 		}
 	})
 }
+
+const leaveMarkInDirectory = "touch ran-here"
+
+func assertRanIn(t *testing.T, dir string) {
+	t.Helper()
+	if _, err := os.Stat(filepath.Join(dir, "ran-here")); err != nil {
+		t.Fatalf("the CLI did not run in its working directory: %v", err)
+	}
+}
+
+func TestTurnRunsInTheConfiguredDirectory(t *testing.T) {
+	for _, kind := range []BackendKind{BackendKindStream, BackendKindOneShot} {
+		t.Run(kind.String(), func(t *testing.T) {
+			dir := t.TempDir()
+			stub := writeStubScript(t, "cat > /dev/null\n"+leaveMarkInDirectory+"\n"+printed(turnSucceeded))
+			backend, err := NewBackend(t.Context(), Config{Kind: kind, Cmd: stub, Dir: dir})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := backend.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil); err != nil {
+				t.Fatal(err)
+			}
+			assertRanIn(t, dir)
+		})
+	}
+}

@@ -306,3 +306,13 @@ func TestProbeRefusesAProfile(t *testing.T) {
 		t.Fatalf("report = %+v, want off with %q", report, reasonProfileUnsupported)
 	}
 }
+
+func TestProbeDeepRunsItsTurnInTheConfiguredDirectory(t *testing.T) {
+	config := probeConfig(fakeCursorFor(t, statusSignedIn, leaveMarkInDirectory+"; "+printed(turnSucceeded)))
+	config.Settings["dir"] = t.TempDir()
+	report := runProbe(t, contracts.ProbeAccess{Config: config, Deep: true})
+	if report.State != contracts.HealthOK {
+		t.Fatalf("report = %+v, want ok", report)
+	}
+	assertRanIn(t, config.Settings["dir"])
+}
