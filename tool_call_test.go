@@ -8,6 +8,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/Herrscherd/herrscher-backend-kit/toolcall"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -292,19 +293,19 @@ func TestEveryEmittedToolEventPassesValidateToolCall(t *testing.T) {
 }
 
 func TestStartedBeyondTheBoundEmitsBareTool(t *testing.T) {
-	lines := make([]string, 0, maxOpenToolCalls+3)
-	for i := range maxOpenToolCalls + 1 {
+	lines := make([]string, 0, toolcall.MaxOpen+3)
+	for i := range toolcall.MaxOpen + 1 {
 		lines = append(lines, strings.Replace(readStartedLine, "call-1", fmt.Sprintf("call-%d", i), 1))
 	}
 	lines = append(lines,
 		strings.Replace(readSucceededLine, "call-1", "call-0", 1),
-		strings.Replace(readSucceededLine, "call-1", fmt.Sprintf("call-%d", maxOpenToolCalls), 1),
+		strings.Replace(readSucceededLine, "call-1", fmt.Sprintf("call-%d", toolcall.MaxOpen), 1),
 	)
 	events := toolEvents(readTurnEvents(t, lines...))
-	if len(events) != maxOpenToolCalls+2 {
-		t.Fatalf("tool events = %d, want %d: the overflow call must not get a done", len(events), maxOpenToolCalls+2)
+	if len(events) != toolcall.MaxOpen+2 {
+		t.Fatalf("tool events = %d, want %d: the overflow call must not get a done", len(events), toolcall.MaxOpen+2)
 	}
-	overflow := events[maxOpenToolCalls]
+	overflow := events[toolcall.MaxOpen]
 	if overflow.Kind != contracts.BackendKindTool || overflow.Tool != "readToolCall" || overflow.ToolCall != nil {
 		t.Fatalf("overflow start = %+v, want a bare tool event", overflow)
 	}
@@ -325,50 +326,50 @@ func TestFinishedCallIDComingBackStaysBare(t *testing.T) {
 }
 
 func TestCallIDSeenBeyondTheBoundStaysBare(t *testing.T) {
-	lines := make([]string, 0, maxSeenToolCalls+3)
-	for i := range maxSeenToolCalls {
+	lines := make([]string, 0, toolcall.MaxSeen+3)
+	for i := range toolcall.MaxSeen {
 		lines = append(lines, strings.Replace(readStartedLine, "call-1", fmt.Sprintf("call-%d", i), 1))
 	}
 	lines = append(lines,
 		strings.Replace(readSucceededLine, "call-1", "call-0", 1),
-		strings.Replace(readStartedLine, "call-1", fmt.Sprintf("call-%d", maxSeenToolCalls), 1),
-		strings.Replace(readSucceededLine, "call-1", fmt.Sprintf("call-%d", maxSeenToolCalls), 1),
+		strings.Replace(readStartedLine, "call-1", fmt.Sprintf("call-%d", toolcall.MaxSeen), 1),
+		strings.Replace(readSucceededLine, "call-1", fmt.Sprintf("call-%d", toolcall.MaxSeen), 1),
 	)
 	events := toolEvents(readTurnEvents(t, lines...))
-	if len(events) != maxSeenToolCalls+2 {
-		t.Fatalf("tool events = %d, want %d: the start past the seen bound must not open, and its done must not emit", len(events), maxSeenToolCalls+2)
+	if len(events) != toolcall.MaxSeen+2 {
+		t.Fatalf("tool events = %d, want %d: the start past the seen bound must not open, and its done must not emit", len(events), toolcall.MaxSeen+2)
 	}
-	if freed := events[maxSeenToolCalls]; freed.Kind != contracts.BackendKindToolDone || freed.ToolCall == nil || freed.ToolCall.ID != "call-0" {
+	if freed := events[toolcall.MaxSeen]; freed.Kind != contracts.BackendKindToolDone || freed.ToolCall == nil || freed.ToolCall.ID != "call-0" {
 		t.Fatalf("freed done = %+v, want the done of call-0", freed)
 	}
-	if beyond := events[maxSeenToolCalls+1]; beyond.Kind != contracts.BackendKindTool || beyond.Tool != "readToolCall" || beyond.ToolCall != nil {
+	if beyond := events[toolcall.MaxSeen+1]; beyond.Kind != contracts.BackendKindTool || beyond.Tool != "readToolCall" || beyond.ToolCall != nil {
 		t.Fatalf("start beyond the seen bound = %+v, want a bare tool event", beyond)
 	}
 }
 
 func TestStartRefusedByTheOpenBoundStaysBareAfterAPlaceFrees(t *testing.T) {
-	lines := make([]string, 0, maxOpenToolCalls+4)
-	for i := range maxOpenToolCalls {
+	lines := make([]string, 0, toolcall.MaxOpen+4)
+	for i := range toolcall.MaxOpen {
 		lines = append(lines, strings.Replace(readStartedLine, "call-1", fmt.Sprintf("call-%d", i), 1))
 	}
-	refused := strings.Replace(readStartedLine, "call-1", fmt.Sprintf("call-%d", maxOpenToolCalls), 1)
+	refused := strings.Replace(readStartedLine, "call-1", fmt.Sprintf("call-%d", toolcall.MaxOpen), 1)
 	lines = append(lines,
 		refused,
 		strings.Replace(readSucceededLine, "call-1", "call-0", 1),
 		refused,
-		strings.Replace(readSucceededLine, "call-1", fmt.Sprintf("call-%d", maxOpenToolCalls), 1),
+		strings.Replace(readSucceededLine, "call-1", fmt.Sprintf("call-%d", toolcall.MaxOpen), 1),
 	)
 	events := toolEvents(readTurnEvents(t, lines...))
-	if len(events) != maxOpenToolCalls+3 {
-		t.Fatalf("tool events = %d, want %d: the refused start stays bare after a place frees", len(events), maxOpenToolCalls+3)
+	if len(events) != toolcall.MaxOpen+3 {
+		t.Fatalf("tool events = %d, want %d: the refused start stays bare after a place frees", len(events), toolcall.MaxOpen+3)
 	}
-	if first := events[maxOpenToolCalls]; first.Kind != contracts.BackendKindTool || first.ToolCall != nil {
+	if first := events[toolcall.MaxOpen]; first.Kind != contracts.BackendKindTool || first.ToolCall != nil {
 		t.Fatalf("refused start = %+v, want a bare tool event", first)
 	}
-	if done := events[maxOpenToolCalls+1]; done.Kind != contracts.BackendKindToolDone || done.ToolCall == nil || done.ToolCall.ID != "call-0" {
+	if done := events[toolcall.MaxOpen+1]; done.Kind != contracts.BackendKindToolDone || done.ToolCall == nil || done.ToolCall.ID != "call-0" {
 		t.Fatalf("freed done = %+v, want the done of call-0", done)
 	}
-	if repeat := events[maxOpenToolCalls+2]; repeat.Kind != contracts.BackendKindTool || repeat.ToolCall != nil {
+	if repeat := events[toolcall.MaxOpen+2]; repeat.Kind != contracts.BackendKindTool || repeat.ToolCall != nil {
 		t.Fatalf("repeated refused start = %+v, want a bare tool event", repeat)
 	}
 }

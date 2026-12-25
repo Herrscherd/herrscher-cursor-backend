@@ -353,14 +353,14 @@ func emitAssistantText(event cursorEvent, onEvent func(contracts.BackendEvent), 
 
 func emitToolCall(event cursorEvent, onEvent func(contracts.BackendEvent), tools *toolCallTracker) {
 	started := toolCallEvent(event.ToolCall)
-	if event.CallID != "" && tools.begin(event.CallID, started.Tool) {
+	if tools.Begin(event.CallID, started.Tool) {
 		started.ToolCall = &contracts.ToolCall{ID: event.CallID, Tool: started.Tool, Detail: started.Detail, State: contracts.ToolCallStarted}
 	}
 	emit(onEvent, started)
 }
 
 func emitToolDone(event cursorEvent, onEvent func(contracts.BackendEvent), tools *toolCallTracker) {
-	tool, open := tools.finish(event.CallID)
+	tool, open := tools.Finish(event.CallID)
 	if !open {
 		return
 	}

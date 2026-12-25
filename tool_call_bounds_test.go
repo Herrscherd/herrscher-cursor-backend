@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-backend-kit/toolcall"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -24,13 +25,13 @@ func nonEmptyLines(text string) []string {
 
 func TestEachBoundWarnsOnceAsItsFirstRefusalPerTurn(t *testing.T) {
 	logged := captureLog(t)
-	firstTurn := make([]string, 0, maxSeenToolCalls+1)
-	for i := range maxSeenToolCalls + 1 {
+	firstTurn := make([]string, 0, toolcall.MaxSeen+1)
+	for i := range toolcall.MaxSeen + 1 {
 		firstTurn = append(firstTurn, withCallID(readStartedLine, fmt.Sprintf("call-%d", i)))
 	}
 	readTurnEvents(t, firstTurn...)
-	secondTurn := make([]string, 0, maxOpenToolCalls+1)
-	for i := range maxOpenToolCalls + 1 {
+	secondTurn := make([]string, 0, toolcall.MaxOpen+1)
+	for i := range toolcall.MaxOpen + 1 {
 		secondTurn = append(secondTurn, withCallID(readStartedLine, fmt.Sprintf("call-%d", i)))
 	}
 	readTurnEvents(t, secondTurn...)
@@ -53,8 +54,8 @@ func TestEachBoundWarnsOnceAsItsFirstRefusalPerTurn(t *testing.T) {
 
 func TestNoBoundWarningWhileNoStartIsRefused(t *testing.T) {
 	logged := captureLog(t)
-	lines := make([]string, 0, maxOpenToolCalls)
-	for i := range maxOpenToolCalls {
+	lines := make([]string, 0, toolcall.MaxOpen)
+	for i := range toolcall.MaxOpen {
 		lines = append(lines, withCallID(readStartedLine, fmt.Sprintf("call-%d", i)))
 	}
 	readTurnEvents(t, lines...)
@@ -64,7 +65,7 @@ func TestNoBoundWarningWhileNoStartIsRefused(t *testing.T) {
 }
 
 func TestCallIDBeyondTheByteBoundNeverOpensACall(t *testing.T) {
-	id := strings.Repeat("é", maxCallIDBytes/2) + "x"
+	id := strings.Repeat("é", toolcall.MaxIDBytes/2) + "x"
 	tools := toolEvents(readTurnEvents(t, withCallID(readStartedLine, id), withCallID(readSucceededLine, id)))
 	if len(tools) != 1 || tools[0].Kind != contracts.BackendKindTool || tools[0].Tool != "readToolCall" || tools[0].ToolCall != nil {
 		t.Fatalf("tool events = %+v, want the start alone as a bare tool event", tools)
@@ -72,10 +73,10 @@ func TestCallIDBeyondTheByteBoundNeverOpensACall(t *testing.T) {
 }
 
 func TestCallIDAtTheByteBoundOpensACall(t *testing.T) {
-	id := strings.Repeat("é", maxCallIDBytes/2)
+	id := strings.Repeat("é", toolcall.MaxIDBytes/2)
 	tools := toolEvents(readTurnEvents(t, withCallID(readStartedLine, id), withCallID(readSucceededLine, id)))
 	if len(tools) != 2 || tools[0].ToolCall == nil || tools[0].ToolCall.State != contracts.ToolCallStarted {
-		t.Fatalf("tool events = %+v, want a started call for an id of %d bytes", tools, maxCallIDBytes)
+		t.Fatalf("tool events = %+v, want a started call for an id of %d bytes", tools, toolcall.MaxIDBytes)
 	}
 	want := contracts.ToolCall{ID: id, Tool: "readToolCall", State: contracts.ToolCallSucceeded}
 	if tools[1].Kind != contracts.BackendKindToolDone || tools[1].ToolCall == nil || *tools[1].ToolCall != want {
@@ -138,7 +139,7 @@ func TestShellVariantWithoutDetailNamesItsResult(t *testing.T) {
 }
 
 func TestToolNameAtTheByteBoundOpensACall(t *testing.T) {
-	name := strings.Repeat("n", maxToolNameBytes)
+	name := strings.Repeat("n", toolcall.MaxNameBytes)
 	want := contracts.ToolCall{ID: "call-1", Tool: name, State: contracts.ToolCallSucceeded}
 	if got := doneCallOf(t, name, `{"success":{}}`); got != want {
 		t.Fatalf("done call = %+v, want %+v", got, want)
@@ -146,7 +147,7 @@ func TestToolNameAtTheByteBoundOpensACall(t *testing.T) {
 }
 
 func TestToolNameBeyondTheByteBoundNeverOpensACall(t *testing.T) {
-	name := strings.Repeat("n", maxToolNameBytes+1)
+	name := strings.Repeat("n", toolcall.MaxNameBytes+1)
 	started := fmt.Sprintf(`{"type":"tool_call","subtype":"started","call_id":"call-1","tool_call":{%q:{"args":{"path":"README.md"}}},"session_id":"s"}`, name)
 	done := completedLine(fmt.Sprintf(`{%q:{"args":{"path":"README.md"},"result":{"success":{}}}}`, name))
 	tools := toolEvents(readTurnEvents(t, started, done, readStartedLine))

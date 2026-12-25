@@ -8,14 +8,11 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Herrscherd/herrscher-backend-kit/toolcall"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 const (
-	maxOpenToolCalls           = 256
-	maxSeenToolCalls           = 4096
-	maxCallIDBytes             = 256
-	maxToolNameBytes           = 256
 	maxToolErrorRunes          = 200
 	toolResultSuccess          = "success"
 	toolResultFailure          = "failure"
@@ -29,10 +26,8 @@ const (
 var wholeNumber = regexp.MustCompile(`^(0|-?[1-9]\d*)$`)
 
 type toolCallTracker struct {
-	open              map[string]string
-	seen              map[string]struct{}
-	openBound         boundReport
-	seenBound         boundReport
+	toolcall.Tracker
+
 	malformedReported onceWarning
 }
 
@@ -52,53 +47,6 @@ func (w *onceWarning) claim() bool {
 	}
 	w.reported = true
 	return true
-}
-
-type boundReport struct {
-	name     string
-	limit    int
-	reported onceWarning
-}
-
-func (t *toolCallTracker) begin(callID, tool string) bool {
-	if len(callID) > maxCallIDBytes {
-		return false
-	}
-	if _, known := t.seen[callID]; known {
-		return false
-	}
-	if len(t.seen) >= maxSeenToolCalls {
-		t.seenBound.warnOnce()
-		return false
-	}
-	if t.seen == nil {
-		t.seen = make(map[string]struct{})
-		t.open = make(map[string]string)
-		t.openBound = boundReport{name: "max_open", limit: maxOpenToolCalls}
-		t.seenBound = boundReport{name: "max_seen", limit: maxSeenToolCalls}
-	}
-	t.seen[callID] = struct{}{}
-	if tool == "" || len(tool) > maxToolNameBytes {
-		return false
-	}
-	if len(t.open) >= maxOpenToolCalls {
-		t.openBound.warnOnce()
-		return false
-	}
-	t.open[callID] = tool
-	return true
-}
-
-func (b *boundReport) warnOnce() {
-	if b.reported.claim() {
-		slog.Warn("tool calls reach a bound of the turn, later starts carry no lifecycle", "bound", b.name, "limit", b.limit)
-	}
-}
-
-func (t *toolCallTracker) finish(callID string) (string, bool) {
-	tool, open := t.open[callID]
-	delete(t.open, callID)
-	return tool, open
 }
 
 type toolEntry struct {

@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Herrscherd/herrscher-backend-kit/assets"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -36,8 +37,8 @@ func init() {
 		},
 		Declaration: backendDeclaration(),
 		Setup:       setupDeclaration(),
-		Catalog:     setupCatalog{},
-		UI:          uiFolder{},
+		Catalog:     assets.Folder{Files: setupFiles, Name: "setup"},
+		UI:          assets.Folder{Files: uiFiles, Name: "ui"},
 		Discover:    discover,
 		Probe:       probe,
 		Backend: func(ctx context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
