@@ -165,9 +165,10 @@ second to finish; after that the read is cut short and the turn ends without
 error. This package does not kill such an escaped process. Because the child is
 in its own process group, a terminal Ctrl-C does not stop the child; the turn
 ends when the child exits or when its context is cancelled. On Windows
-there is no process group: the child and its descendants
-are killed as a tree with `taskkill /T /F`; when `taskkill` fails, only the
-direct child is killed.
+there is no process group: the child and its descendants are killed as a tree
+with `taskkill /T /F` only when the turn is cut early; when `taskkill` fails,
+only the direct child is killed. After a turn that ends normally nothing is
+killed on Windows, so a background process started by a tool keeps running.
 
 ## Health and limits
 
