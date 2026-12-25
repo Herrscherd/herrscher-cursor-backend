@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
-	"strings"
 	"testing"
 	"time"
 
@@ -14,65 +12,10 @@ import (
 
 var errPipeBroken = errors.New("pipe broke")
 
-type brokenReader struct{}
-
-func (brokenReader) Read([]byte) (int, error) {
-	return 0, errPipeBroken
-}
-
-func TestDrainPipeReturnsReadError(t *testing.T) {
-	if err := drainPipe(brokenReader{}); !errors.Is(err, errPipeBroken) {
-		t.Fatalf("drainPipe error = %v, want %v", err, errPipeBroken)
-	}
-}
-
-func TestDrainPipeConsumesEverything(t *testing.T) {
-	if err := drainPipe(strings.NewReader("left over output")); err != nil {
-		t.Fatalf("drainPipe error = %v, want nil", err)
-	}
-}
-
 func TestStreamOutcomeReturnsDrainError(t *testing.T) {
 	err := streamOutcome(turnResult{Text: "ok"}, nil, errPipeBroken, nil)
 	if !errors.Is(err, errPipeBroken) {
 		t.Fatalf("streamOutcome error = %v, want %v", err, errPipeBroken)
-	}
-}
-
-func TestRespondReturnsDrainError(t *testing.T) {
-	backend, err := NewBackend(t.Context(), Config{Kind: BackendKindStream, Cmd: writeStreamStub(t, "0")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	r, ok := backend.(*streamResponder)
-	if !ok {
-		t.Fatalf("backend is %T, want *streamResponder", backend)
-	}
-	r.drain = func(io.Reader) error { return errPipeBroken }
-
-	_, err = r.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil)
-	if !errors.Is(err, errPipeBroken) {
-		t.Fatalf("Respond error = %v, want %v", err, errPipeBroken)
-	}
-}
-
-func TestRespondWithoutDrainSeamUsesPipeDrain(t *testing.T) {
-	backend, err := NewBackend(t.Context(), Config{Kind: BackendKindStream, Cmd: writeStreamStub(t, "0")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	r, ok := backend.(*streamResponder)
-	if !ok {
-		t.Fatalf("backend is %T, want *streamResponder", backend)
-	}
-	r.drain = nil
-
-	got, err := r.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil)
-	if err != nil {
-		t.Fatalf("Respond error = %v, want nil", err)
-	}
-	if got != "ok" {
-		t.Fatalf("Respond text = %q, want ok", got)
 	}
 }
 
