@@ -22,6 +22,8 @@ func init() {
 			Logo:        "cursor",
 			Category:    contracts.CategoryBackend,
 			Status:      contracts.StatusLive,
+			Maker:       "Anysphere",
+			Access:      contracts.AccessBoth,
 			Config: []contracts.Setting{
 				{Key: "cmd", Env: "CURSOR_CMD", Help: "base command to run Cursor Agent", Default: defaultCmd},
 				{Key: "model", Env: "CURSOR_MODEL", Help: "model override"},
