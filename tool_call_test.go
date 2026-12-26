@@ -74,6 +74,49 @@ func TestStartedToolCallCarriesItsCallID(t *testing.T) {
 	}
 }
 
+func TestShellToolCallStartCarriesItsWholeMultilineCommand(t *testing.T) {
+	const command = "set -e\ngo test ./...\ngo vet ./..."
+	line := `{"type":"tool_call","subtype":"started","call_id":"call-1","tool_call":{"shellToolCall":{"args":{"command":"set -e\ngo test ./...\ngo vet ./..."}}},"session_id":"s"}`
+	events := toolEvents(readTurnEvents(t, line))
+	if len(events) != 1 || events[0].ToolCall == nil {
+		t.Fatalf("tool events = %+v, want one start with its call", events)
+	}
+	if got := events[0].ToolCall.Command; got != command {
+		t.Fatalf("command = %q, want the whole command %q", got, command)
+	}
+}
+
+func TestNonShellToolCallStartCarriesNoCommand(t *testing.T) {
+	line := `{"type":"tool_call","subtype":"started","call_id":"call-1","tool_call":{"readToolCall":{"args":{"path":"README.md","command":"rm -rf /"}}},"session_id":"s"}`
+	events := toolEvents(readTurnEvents(t, line))
+	if len(events) != 1 || events[0].ToolCall == nil {
+		t.Fatalf("tool events = %+v, want one start with its call", events)
+	}
+	if got := events[0].ToolCall.Command; got != "" {
+		t.Fatalf("command = %q, want none for a non-shell tool", got)
+	}
+}
+
+func TestShellToolCallStartWithoutTextCommandKeepsTheCall(t *testing.T) {
+	for _, args := range []string{`{"description":"tests"}`, `{"command":42}`} {
+		line := fmt.Sprintf(`{"type":"tool_call","subtype":"started","call_id":"call-1","tool_call":{"shellToolCall":{"args":%s}},"session_id":"s"}`, args)
+		events := toolEvents(readTurnEvents(t, line))
+		if len(events) != 1 || events[0].ToolCall == nil {
+			t.Fatalf("args %s: tool events = %+v, want one start with its call", args, events)
+		}
+		if got := events[0].ToolCall.Command; got != "" {
+			t.Fatalf("args %s: command = %q, want none", args, got)
+		}
+	}
+}
+
+func TestShellToolCallDoneCarriesNoCommand(t *testing.T) {
+	done := doneCallOf(t, "shellToolCall", `{"success":{}}`)
+	if done.Command != "" {
+		t.Fatalf("done command = %q, want none", done.Command)
+	}
+}
+
 func TestSucceededToolCallEmitsToolDone(t *testing.T) {
 	events := toolEvents(readTurnEvents(t, readStartedLine, readSucceededLine))
 	if len(events) != 2 {
