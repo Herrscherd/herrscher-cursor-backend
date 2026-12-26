@@ -400,7 +400,7 @@ func TestFailureTextKeepsEachStringField(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := doneCallOf(t, "readToolCall", tc.result); got.State != contracts.ToolCallFailed || !reflect.DeepEqual(got.Error, tc.want) {
+			if got := doneCallOf(t, "readToolCall", tc.result); got.State != contracts.ToolCallFailed || got.Error != tc.want {
 				t.Fatalf("call = %+v, want a failed call with error %q", got, tc.want)
 			}
 		})
@@ -419,7 +419,7 @@ func TestFailureTextSkipsFieldsWhoseFirstLineIsBlank(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := doneCallOf(t, "readToolCall", tc.result); got.State != contracts.ToolCallFailed || !reflect.DeepEqual(got.Error, tc.want) {
+			if got := doneCallOf(t, "readToolCall", tc.result); got.State != contracts.ToolCallFailed || got.Error != tc.want {
 				t.Fatalf("call = %+v, want a failed call with error %q", got, tc.want)
 			}
 		})
