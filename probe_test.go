@@ -29,7 +29,8 @@ func probeConfig(command string) contracts.PluginConfig {
 
 func fakeCursorFor(t *testing.T, status, turn string) string {
 	t.Helper()
-	return fakeCursorAgent(t, `if [ "$1" = status ]; then printf '%s\n' '`+status+`'; exit 0; fi
+	return fakeCursorAgent(t, `if [ "$1" = --version ]; then exit 0; fi
+if [ "$1" = status ]; then printf '%s\n' '`+status+`'; exit 0; fi
 `+turn)
 }
 
@@ -210,8 +211,8 @@ if [ "$1" = status ]; then printf '%s\n' '`+statusSignedIn+`'; fi`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.TrimSpace(string(logged)); got != "status --format json" {
-		t.Fatalf("calls = %q, want the status check only", got)
+	if got := strings.TrimSpace(string(logged)); got != "status --format json\n--version" {
+		t.Fatalf("calls = %q, want the status and version checks only", got)
 	}
 }
 
