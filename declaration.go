@@ -5,11 +5,14 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
+const loginIssuer = "cursor.com"
+
 func backendDeclaration() *contracts.BackendDeclaration {
 	return &contracts.BackendDeclaration{
 		Login: contracts.LoginDeclaration{
 			Command: []string{defaultCmd, "login"},
 			Form:    contracts.LoginBrowser,
+			Issuer:  loginIssuer,
 		},
 		Status:    []string{defaultCmd, "status"},
 		Workspace: workspacePreparer{},
