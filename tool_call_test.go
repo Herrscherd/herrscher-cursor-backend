@@ -3,7 +3,6 @@ package cursor
 import (
 	"bufio"
 	"fmt"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -70,7 +69,7 @@ func TestStartedToolCallCarriesItsCallID(t *testing.T) {
 		t.Fatalf("start = %+v, want the tool and detail of the call", start)
 	}
 	want := contracts.ToolCall{ID: "call-1", Tool: "readToolCall", Detail: "README.md", State: contracts.ToolCallStarted}
-	if start.ToolCall == nil || !reflect.DeepEqual(*start.ToolCall, want) {
+	if start.ToolCall == nil || encoded(t, *start.ToolCall) != encoded(t, want) {
 		t.Fatalf("start call = %+v, want %+v", start.ToolCall, want)
 	}
 }
@@ -85,7 +84,7 @@ func TestSucceededToolCallEmitsToolDone(t *testing.T) {
 		t.Fatalf("done = %+v, want tool_done with empty tool and detail", done)
 	}
 	want := contracts.ToolCall{ID: "call-1", Tool: "readToolCall", State: contracts.ToolCallSucceeded}
-	if done.ToolCall == nil || !reflect.DeepEqual(*done.ToolCall, want) {
+	if done.ToolCall == nil || encoded(t, *done.ToolCall) != encoded(t, want) {
 		t.Fatalf("done call = %+v, want %+v", done.ToolCall, want)
 	}
 }
@@ -148,7 +147,7 @@ func TestToolCallEndStatesFollowTheResultOutcome(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := doneCallOf(t, tc.tool, tc.result); !reflect.DeepEqual(got, tc.want) {
+			if got := doneCallOf(t, tc.tool, tc.result); encoded(t, got) != encoded(t, tc.want) {
 				t.Fatalf("done call = %+v, want %+v", got, tc.want)
 			}
 		})
@@ -161,7 +160,7 @@ func TestFailedToolCallEmitsItsFirstLineAsError(t *testing.T) {
 		t.Fatalf("tool events = %+v, want a start and a tool_done", events)
 	}
 	want := contracts.ToolCall{ID: "call-1", Tool: "readToolCall", State: contracts.ToolCallFailed, Error: "no such file: README.md"}
-	if events[1].ToolCall == nil || !reflect.DeepEqual(*events[1].ToolCall, want) {
+	if events[1].ToolCall == nil || encoded(t, *events[1].ToolCall) != encoded(t, want) {
 		t.Fatalf("failed call = %+v, want %+v", events[1].ToolCall, want)
 	}
 }
@@ -252,7 +251,7 @@ func TestStartedWithOpenCallIDEmitsBareTool(t *testing.T) {
 		t.Fatalf("repeated start = %+v, want a bare tool event", repeat)
 	}
 	want := contracts.ToolCall{ID: "call-1", Tool: "readToolCall", State: contracts.ToolCallSucceeded}
-	if events[2].ToolCall == nil || !reflect.DeepEqual(*events[2].ToolCall, want) {
+	if events[2].ToolCall == nil || encoded(t, *events[2].ToolCall) != encoded(t, want) {
 		t.Fatalf("done call = %+v, want %+v", events[2].ToolCall, want)
 	}
 }
