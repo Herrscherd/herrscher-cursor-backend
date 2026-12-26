@@ -352,9 +352,9 @@ func emitAssistantText(event cursorEvent, onEvent func(contracts.BackendEvent), 
 }
 
 func emitToolCall(event cursorEvent, onEvent func(contracts.BackendEvent), tools *toolCallTracker) {
-	started := toolCallEvent(event.ToolCall)
+	started, command := toolCallEvent(event.ToolCall)
 	if tools.Begin(event.CallID, started.Tool) {
-		started.ToolCall = &contracts.ToolCall{ID: event.CallID, Tool: started.Tool, Detail: started.Detail, State: contracts.ToolCallStarted}
+		started.ToolCall = &contracts.ToolCall{ID: event.CallID, Tool: started.Tool, Detail: started.Detail, Command: command, State: contracts.ToolCallStarted}
 	}
 	emit(onEvent, started)
 }
@@ -396,18 +396,27 @@ type turnResult struct {
 	ErrMsg    string
 }
 
-func toolCallEvent(call map[string]json.RawMessage) contracts.BackendEvent {
+func toolCallEvent(call map[string]json.RawMessage) (contracts.BackendEvent, string) {
 	entry, ok := singleTool(call)
 	if !ok {
-		return contracts.BackendEvent{Kind: eventKindTool}
+		return contracts.BackendEvent{Kind: eventKindTool}, ""
 	}
 	var parsed struct {
 		Args map[string]any `json:"args"`
 	}
 	if json.Unmarshal(entry.body, &parsed) != nil {
-		return contracts.BackendEvent{Kind: eventKindTool, Tool: entry.name}
+		return contracts.BackendEvent{Kind: eventKindTool, Tool: entry.name}, ""
 	}
-	return contracts.BackendEvent{Kind: eventKindTool, Tool: entry.name, Detail: toolCallSummary(parsed.Args)}
+	event := contracts.BackendEvent{Kind: eventKindTool, Tool: entry.name, Detail: toolCallSummary(parsed.Args)}
+	return event, shellCommand(entry.name, parsed.Args)
+}
+
+func shellCommand(tool string, args map[string]any) string {
+	if tool != shellToolName {
+		return ""
+	}
+	command, _ := args["command"].(string)
+	return command
 }
 
 func toolCallSummary(args map[string]any) string {
