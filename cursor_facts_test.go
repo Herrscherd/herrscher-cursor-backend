@@ -8,9 +8,10 @@ import (
 
 func registeredCursorPlugin(t *testing.T) contracts.Plugin {
 	t.Helper()
-	for _, plugin := range contracts.Default.Plugins() {
-		if plugin.Manifest.Kind == "cursor" {
-			return plugin
+	plugins := contracts.Default.Plugins()
+	for index := range plugins {
+		if plugins[index].Manifest.Kind == "cursor" {
+			return plugins[index]
 		}
 	}
 	t.Fatalf("the cursor plugin is not registered")
@@ -40,7 +41,8 @@ func TestCursorModelsCarryNoInventedText(t *testing.T) {
 	if len(specs) == 0 {
 		t.Fatalf("no model parsed, the fixture no longer exercises the discovery")
 	}
-	for _, spec := range specs {
+	for index := range specs {
+		spec := specs[index]
 		if spec.Description != "" || spec.Role != "" {
 			t.Fatalf("%s: description %q, role %q; want none", spec.ID, spec.Description, spec.Role)
 		}
