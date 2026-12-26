@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-backend-kit/toolcall"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -62,18 +63,18 @@ func TestAmbiguousResultEmitsNoToolDone(t *testing.T) {
 }
 
 func TestAmbiguousResultFreesTheOpenPlace(t *testing.T) {
-	lines := make([]string, 0, maxOpenToolCalls+2)
-	for i := range maxOpenToolCalls {
+	lines := make([]string, 0, toolcall.MaxOpen+2)
+	for i := range toolcall.MaxOpen {
 		lines = append(lines, withCallID(readStartedLine, fmt.Sprintf("call-%d", i)))
 	}
 	lines = append(lines,
 		withCallID(completedLine(readCallWithResult(ambiguousResult)), "call-0"),
-		withCallID(readStartedLine, fmt.Sprintf("call-%d", maxOpenToolCalls)),
+		withCallID(readStartedLine, fmt.Sprintf("call-%d", toolcall.MaxOpen)),
 	)
 	events := toolEvents(readTurnEvents(t, lines...))
 	last := events[len(events)-1]
-	if last.Kind != contracts.BackendKindTool || last.ToolCall == nil || last.ToolCall.ID != fmt.Sprintf("call-%d", maxOpenToolCalls) {
-		t.Fatalf("last event = %+v, want call-%d opened in the place freed", last, maxOpenToolCalls)
+	if last.Kind != contracts.BackendKindTool || last.ToolCall == nil || last.ToolCall.ID != fmt.Sprintf("call-%d", toolcall.MaxOpen) {
+		t.Fatalf("last event = %+v, want call-%d opened in the place freed", last, toolcall.MaxOpen)
 	}
 }
 

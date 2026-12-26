@@ -154,7 +154,7 @@ func TestProbeOversizedStatusIsDown(t *testing.T) {
 
 func TestProbeMissingBinaryIsOff(t *testing.T) {
 	report := runProbe(t, contracts.ProbeAccess{Config: probeConfig(filepath.Join(t.TempDir(), "absent"))})
-	if report.State != contracts.HealthOff || textArg(report.Detail, "Reason") != reasonCommandNotFound {
+	if report.State != contracts.HealthOff || textArg(report.Detail, "Reason") != "command not found" {
 		t.Fatalf("report = %+v, want off command not found", report)
 	}
 }
@@ -162,7 +162,7 @@ func TestProbeMissingBinaryIsOff(t *testing.T) {
 func TestProbeWithoutCommandOrGetenvLooksUpAgentOnPath(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	report := runProbe(t, contracts.ProbeAccess{})
-	if report.State != contracts.HealthOff || textArg(report.Detail, "Reason") != reasonCommandNotFound {
+	if report.State != contracts.HealthOff || textArg(report.Detail, "Reason") != "command not found" {
 		t.Fatalf("report = %+v, want off command not found", report)
 	}
 }
@@ -196,7 +196,7 @@ func TestProbeStopsWhenDeadlinePasses(t *testing.T) {
 	if elapsed := time.Since(started); elapsed > 10*time.Second {
 		t.Fatalf("probe took %v past its deadline", elapsed)
 	}
-	if report.State != contracts.HealthDegraded || textArg(report.Detail, "Reason") != reasonTimeout {
+	if report.State != contracts.HealthDegraded || textArg(report.Detail, "Reason") != "timeout" {
 		t.Fatalf("report = %+v, want degraded timeout", report)
 	}
 }
