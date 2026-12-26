@@ -2,6 +2,7 @@ package cursor
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -79,7 +80,7 @@ func TestCallIDAtTheByteBoundOpensACall(t *testing.T) {
 		t.Fatalf("tool events = %+v, want a started call for an id of %d bytes", tools, toolcall.MaxIDBytes)
 	}
 	want := contracts.ToolCall{ID: id, Tool: "readToolCall", State: contracts.ToolCallSucceeded}
-	if tools[1].Kind != contracts.BackendKindToolDone || tools[1].ToolCall == nil || *tools[1].ToolCall != want {
+	if tools[1].Kind != contracts.BackendKindToolDone || tools[1].ToolCall == nil || !reflect.DeepEqual(*tools[1].ToolCall, want) {
 		t.Fatalf("done = %+v, want %+v", tools[1], want)
 	}
 }
@@ -104,7 +105,7 @@ func TestShellWholeNumbersStayWithinTheirRange(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := doneCallOf(t, "shellToolCall", tc.result); got.State != contracts.ToolCallFailed || got.Error != tc.want {
+			if got := doneCallOf(t, "shellToolCall", tc.result); got.State != contracts.ToolCallFailed || !reflect.DeepEqual(got.Error, tc.want) {
 				t.Fatalf("call = %+v, want a failed call with error %q", got, tc.want)
 			}
 		})
@@ -131,7 +132,7 @@ func TestShellVariantWithoutDetailNamesItsResult(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := doneCallOf(t, "shellToolCall", tc.result); got.State != contracts.ToolCallFailed || got.Error != tc.want {
+			if got := doneCallOf(t, "shellToolCall", tc.result); got.State != contracts.ToolCallFailed || !reflect.DeepEqual(got.Error, tc.want) {
 				t.Fatalf("call = %+v, want a failed call with error %q", got, tc.want)
 			}
 		})
@@ -141,7 +142,7 @@ func TestShellVariantWithoutDetailNamesItsResult(t *testing.T) {
 func TestToolNameAtTheByteBoundOpensACall(t *testing.T) {
 	name := strings.Repeat("n", toolcall.MaxNameBytes)
 	want := contracts.ToolCall{ID: "call-1", Tool: name, State: contracts.ToolCallSucceeded}
-	if got := doneCallOf(t, name, `{"success":{}}`); got != want {
+	if got := doneCallOf(t, name, `{"success":{}}`); !reflect.DeepEqual(got, want) {
 		t.Fatalf("done call = %+v, want %+v", got, want)
 	}
 }
@@ -164,7 +165,7 @@ func TestToolNameBeyondTheByteBoundNeverOpensACall(t *testing.T) {
 func TestMultibyteToolNameAtTheByteBoundOpensACall(t *testing.T) {
 	name := strings.Repeat("é", 128)
 	want := contracts.ToolCall{ID: "call-1", Tool: name, State: contracts.ToolCallSucceeded}
-	if got := doneCallOf(t, name, `{"success":{}}`); got != want {
+	if got := doneCallOf(t, name, `{"success":{}}`); !reflect.DeepEqual(got, want) {
 		t.Fatalf("done call = %+v, want %+v", got, want)
 	}
 }
