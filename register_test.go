@@ -5,10 +5,12 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func TestSelfRegisteredAsBackend(t *testing.T) {
-	for _, p := range contracts.Default.Backends() {
+	for _, p := range plugin.Default.Backends() {
 		if p.Manifest.Kind == "cursor" {
 			if p.Backend == nil {
 				t.Fatal("registered cursor plugin has a nil backend factory")
@@ -16,11 +18,11 @@ func TestSelfRegisteredAsBackend(t *testing.T) {
 			return
 		}
 	}
-	t.Fatal("cursor backend did not self-register into contracts.Default")
+	t.Fatal("cursor backend did not self-register into plugin.Default")
 }
 
 func TestDeclaresItCannotGate(t *testing.T) {
-	for _, p := range contracts.Default.Backends() {
+	for _, p := range plugin.Default.Backends() {
 		if p.Manifest.Kind != "cursor" {
 			continue
 		}
@@ -32,7 +34,7 @@ func TestDeclaresItCannotGate(t *testing.T) {
 		}
 		return
 	}
-	t.Fatal("cursor backend did not self-register into contracts.Default")
+	t.Fatal("cursor backend did not self-register into plugin.Default")
 }
 
 func TestManifestDeclaresNoCompactor(t *testing.T) {
@@ -42,24 +44,24 @@ func TestManifestDeclaresNoCompactor(t *testing.T) {
 }
 
 func TestRespondersDoNotImplementCompactor(t *testing.T) {
-	if _, ok := any(&streamResponder{}).(contracts.Compactor); ok {
-		t.Fatal("streamResponder implements contracts.Compactor, but agent offers no compaction a headless caller can drive")
+	if _, ok := any(&streamResponder{}).(backend.Compactor); ok {
+		t.Fatal("streamResponder implements backend.Compactor, but agent offers no compaction a headless caller can drive")
 	}
-	if _, ok := any(&oneShotResponder{}).(contracts.Compactor); ok {
-		t.Fatal("oneShotResponder implements contracts.Compactor, but agent offers no compaction a headless caller can drive")
+	if _, ok := any(&oneShotResponder{}).(backend.Compactor); ok {
+		t.Fatal("oneShotResponder implements backend.Compactor, but agent offers no compaction a headless caller can drive")
 	}
 }
 
-func cursorPlugin(t *testing.T) contracts.Plugin {
+func cursorPlugin(t *testing.T) plugin.Plugin {
 	t.Helper()
-	plugins := contracts.Default.Backends()
+	plugins := plugin.Default.Backends()
 	for index := range plugins {
 		if plugins[index].Manifest.Kind == "cursor" {
 			return plugins[index]
 		}
 	}
-	t.Fatal("cursor backend did not self-register into contracts.Default")
-	return contracts.Plugin{}
+	t.Fatal("cursor backend did not self-register into plugin.Default")
+	return plugin.Plugin{}
 }
 
 func TestManifestDeclaresEverySettingTheFactoryReads(t *testing.T) {
@@ -112,8 +114,8 @@ func TestStreamSetting(t *testing.T) {
 	}
 }
 
-func responderKind(backend contracts.Backend) string {
-	switch backend.(type) {
+func responderKind(engine backend.Backend) string {
+	switch engine.(type) {
 	case *streamResponder:
 		return "stream"
 	case *oneShotResponder:
@@ -123,7 +125,7 @@ func responderKind(backend contracts.Backend) string {
 }
 
 func TestRegisteredFactoryReadsSettings(t *testing.T) {
-	plugin := cursorPlugin(t)
+	declaration := cursorPlugin(t)
 	for _, tc := range []struct {
 		name          string
 		settings      map[string]string
@@ -138,14 +140,14 @@ func TestRegisteredFactoryReadsSettings(t *testing.T) {
 		{name: "unknown kind fails", settings: map[string]string{"kind": "batch"}, wantErr: ErrInvalidSetting, wantUnknown: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			checkRegisteredFactory(t, plugin, tc.settings, tc.wantResponder, tc.wantErr, tc.wantUnknown)
+			checkRegisteredFactory(t, declaration, tc.settings, tc.wantResponder, tc.wantErr, tc.wantUnknown)
 		})
 	}
 }
 
-func checkRegisteredFactory(t *testing.T, plugin contracts.Plugin, settings map[string]string, wantResponder string, wantErr error, wantUnknown bool) {
+func checkRegisteredFactory(t *testing.T, declaration plugin.Plugin, settings map[string]string, wantResponder string, wantErr error, wantUnknown bool) {
 	t.Helper()
-	backend, err := plugin.Backend(t.Context(), contracts.PluginConfig{Settings: settings})
+	engine, err := declaration.Backend(t.Context(), contracts.PluginConfig{Settings: settings})
 	if wantErr != nil && !errors.Is(err, wantErr) {
 		t.Fatalf("factory error = %v, want %v", err, wantErr)
 	}
@@ -160,7 +162,7 @@ func checkRegisteredFactory(t *testing.T, plugin contracts.Plugin, settings map[
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := responderKind(backend); got != wantResponder {
+	if got := responderKind(engine); got != wantResponder {
 		t.Fatalf("responder = %s, want %s", got, wantResponder)
 	}
 }
@@ -168,14 +170,14 @@ func checkRegisteredFactory(t *testing.T, plugin contracts.Plugin, settings map[
 func TestRegisteredFactoryRunsTheConfiguredCommand(t *testing.T) {
 	stub := writeStubScript(t, `cat > /dev/null
 printf '{"type":"result","subtype":"success","result":"from the configured command"}\n'`)
-	backend, err := cursorPlugin(t).Backend(t.Context(), contracts.PluginConfig{Settings: map[string]string{
+	engine, err := cursorPlugin(t).Backend(t.Context(), contracts.PluginConfig{Settings: map[string]string{
 		"cmd":    stub,
 		"stream": "off",
 	}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := backend.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil)
+	got, err := engine.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,15 +187,15 @@ printf '{"type":"result","subtype":"success","result":"from the configured comma
 }
 
 func TestRegisteredFactoryThreadsTheResumeSetting(t *testing.T) {
-	backend, err := cursorPlugin(t).Backend(t.Context(), contracts.PluginConfig{Settings: map[string]string{
+	engine, err := cursorPlugin(t).Backend(t.Context(), contracts.PluginConfig{Settings: map[string]string{
 		"resume": "sess-5",
 	}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	resumable, ok := backend.(contracts.ResumeAware)
+	resumable, ok := engine.(backend.ResumeAware)
 	if !ok {
-		t.Fatalf("backend is %T, want a resume aware backend", backend)
+		t.Fatalf("backend is %T, want a resume aware backend", engine)
 	}
 	if got := resumable.ResumeToken(); got != "sess-5" {
 		t.Fatalf("ResumeToken = %q, want sess-5", got)
@@ -201,7 +203,7 @@ func TestRegisteredFactoryThreadsTheResumeSetting(t *testing.T) {
 }
 
 func TestManifestDeclaresDisplayIdentity(t *testing.T) {
-	for _, p := range contracts.Default.Backends() {
+	for _, p := range plugin.Default.Backends() {
 		if p.Manifest.Kind != "cursor" {
 			continue
 		}
@@ -210,5 +212,5 @@ func TestManifestDeclaresDisplayIdentity(t *testing.T) {
 		}
 		return
 	}
-	t.Fatal("cursor did not self-register into contracts.Default")
+	t.Fatal("cursor did not self-register into plugin.Default")
 }

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const (
@@ -23,7 +23,7 @@ func readTurnTexts(t *testing.T, lines ...string) ([]string, turnResult) {
 	t.Helper()
 	input := strings.Join(append(slices.Clone(lines), streamTurnResultLine), "\n") + "\n"
 	var texts []string
-	turn, err := readTurn(bufio.NewReader(strings.NewReader(input)), func(e contracts.BackendEvent) {
+	turn, err := readTurn(bufio.NewReader(strings.NewReader(input)), func(e backend.Event) {
 		if e.Kind == "text" {
 			texts = append(texts, e.Detail)
 		}

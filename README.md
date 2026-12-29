@@ -7,8 +7,8 @@ reply by running the locally installed `agent` binary headless
 It is not an API client. It holds no key and reaches no Cursor endpoint itself.
 Authentication belongs to your Cursor CLI install, via `agent login`.
 
-Category: backend, the model edge. Ports: `contracts.Backend`, and
-`contracts.ResumeAware` in stream mode. Status: live.
+Category: backend, the model edge. Ports: `backend.Backend`, and
+`backend.ResumeAware` in stream mode. Status: live.
 
 ## Install
 
@@ -38,7 +38,7 @@ does not set it.
 
 `stream`, the default, uses `--output-format stream-json` and maps assistant
 text blocks, `tool_call` starts and finishes, and the terminal `result` event
-onto `contracts.BackendEvent`.
+onto `backend.Event`.
 
 Each turn keeps two sets of `call_id`. The open set holds the calls that started
 and have not finished, up to 256. The seen set holds the IDs that starts
@@ -209,7 +209,7 @@ reaches `taskkill /T /F` without asserting that the tree died.
 
 ## Compaction
 
-The backend does not implement `contracts.Compactor` and does not declare
+The backend does not implement `backend.Compactor` and does not declare
 `Capabilities.Compactor`. The documentation describes no compaction that runs in
 print mode (`-p`), so the backend declares no compaction capability. The contract
 asks the host to refuse a compaction of a backend that lacks the port, before
@@ -229,7 +229,7 @@ headless caller can drive.
 
 No model is written in this module: `Plugin.Discover` runs `agent models` and
 reads its `id - label` lines, so a model Cursor adds appears without a release
-of the backend. A signed-out install answers `contracts.ErrSignedOut`. The model
+of the backend. A signed-out install answers `plugin.ErrSignedOut`. The model
 the listing marks as default is the `Default`.
 
 Every entry is route `native`. `agent` answers on the login of the local

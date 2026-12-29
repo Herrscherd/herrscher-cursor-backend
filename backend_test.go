@@ -17,6 +17,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-backend-kit/prompt"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 func TestPromptDeliveredOnStdinNotArgv(t *testing.T) {
@@ -60,11 +61,11 @@ func runStubTurn(t *testing.T, kind BackendKind, stub string, message contracts.
 	argvPath := filepath.Join(t.TempDir(), "argv")
 	t.Setenv("CURSOR_STUB_ARGV", argvPath)
 
-	backend, err := NewBackend(t.Context(), Config{Kind: kind, Cmd: stub, Model: model})
+	engine, err := NewBackend(t.Context(), Config{Kind: kind, Cmd: stub, Model: model})
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := backend.Respond(t.Context(), message, nil)
+	got, err := engine.Respond(t.Context(), message, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,8 +163,8 @@ func TestReadTurn(t *testing.T) {
 		`{"type":"result","subtype":"success","is_error":false,"result":"Hello","session_id":"sess-1"}`,
 	}, "\n") + "\n"
 
-	var events []contracts.BackendEvent
-	tr, err := readTurn(bufio.NewReader(strings.NewReader(input)), func(e contracts.BackendEvent) {
+	var events []backend.Event
+	tr, err := readTurn(bufio.NewReader(strings.NewReader(input)), func(e backend.Event) {
 		events = append(events, e)
 	})
 	if err != nil {
@@ -172,7 +173,7 @@ func TestReadTurn(t *testing.T) {
 	if tr.Text != "Hello" || tr.SessionID != "sess-1" || tr.IsError {
 		t.Fatalf("turn = %+v", tr)
 	}
-	want := []contracts.BackendEvent{
+	want := []backend.Event{
 		{Kind: "text", Detail: "Hello"},
 		{Kind: "tool", Tool: "readToolCall", Detail: "README.md"},
 		{Kind: "result", IsError: false},
@@ -187,7 +188,7 @@ func TestReadTurn(t *testing.T) {
 	}
 }
 
-func firstEventMismatch(got, want contracts.BackendEvent) string {
+func firstEventMismatch(got, want backend.Event) string {
 	switch {
 	case got.Kind != want.Kind:
 		return fmt.Sprintf("Kind = %q, want %q", got.Kind, want.Kind)
@@ -269,13 +270,13 @@ func TestStreamRespondKeepsSessionAndWaitError(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			stub := writeStreamStub(t, tc.exitCode)
-			backend, err := NewBackend(t.Context(), Config{Kind: BackendKindStream, Cmd: stub})
+			engine, err := NewBackend(t.Context(), Config{Kind: BackendKindStream, Cmd: stub})
 			if err != nil {
 				t.Fatal(err)
 			}
-			r, ok := backend.(*streamResponder)
+			r, ok := engine.(*streamResponder)
 			if !ok {
-				t.Fatalf("backend is %T, want *streamResponder", backend)
+				t.Fatalf("backend is %T, want *streamResponder", engine)
 			}
 			_, err = r.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil)
 			assertTurnError(t, err, tc.wantExit)
@@ -349,11 +350,11 @@ func TestStreamRespondRefusesOverlongLine(t *testing.T) {
 	stub := writeStubScript(t, `cat > /dev/null
 head -c 17000000 /dev/zero | tr '\0' 'x'
 printf '\n'`)
-	backend, err := NewBackend(t.Context(), Config{Kind: BackendKindStream, Cmd: stub})
+	engine, err := NewBackend(t.Context(), Config{Kind: BackendKindStream, Cmd: stub})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = backend.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil)
+	_, err = engine.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil)
 	if _, ok := errors.AsType[*LineTooLongError](err); !ok {
 		t.Fatalf("err = %v, want a line too long error", err)
 	}
@@ -363,12 +364,12 @@ func TestOneShotRefusesOutputPastTheCap(t *testing.T) {
 	stub := writeStubScript(t, "cat > /dev/null\nexec head -c 1073741824 /dev/zero")
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	backend, err := NewBackend(ctx, Config{Kind: BackendKindOneShot, Cmd: stub})
+	engine, err := NewBackend(ctx, Config{Kind: BackendKindOneShot, Cmd: stub})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_, err = backend.Respond(ctx, contracts.Prompt{Content: "hi"}, nil)
+	_, err = engine.Respond(ctx, contracts.Prompt{Content: "hi"}, nil)
 	tooLarge, ok := errors.AsType[*OutputTooLargeError](err)
 	if !ok {
 		t.Fatalf("err = %v, want an output too large error", err)
@@ -395,11 +396,11 @@ func TestExecErrorDoesNotCarryStderr(t *testing.T) {
 printf '{"type":"result","subtype":"success","result":"ok","session_id":"sess-9"}\n'
 printf '`+secret+`\n' >&2
 exit 3`)
-			backend, err := NewBackend(t.Context(), Config{Kind: tc.kind, Cmd: stub})
+			engine, err := NewBackend(t.Context(), Config{Kind: tc.kind, Cmd: stub})
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = backend.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil)
+			_, err = engine.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil)
 			exitErr, ok := errors.AsType[*exec.ExitError](err)
 			if !ok {
 				t.Fatalf("err = %v, want an exit error", err)
@@ -429,7 +430,7 @@ func FuzzConsumeLine(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, line []byte) {
 		var state turnState
-		outcome := consumeLine(line, func(ev contracts.BackendEvent) {
+		outcome := consumeLine(line, func(ev backend.Event) {
 			if err := ev.ValidateToolCall(); err != nil {
 				t.Fatalf("line %q emits an invalid event: %v", line, err)
 			}
@@ -454,11 +455,11 @@ func TestTurnRunsInTheConfiguredDirectory(t *testing.T) {
 		t.Run(kind.String(), func(t *testing.T) {
 			dir := t.TempDir()
 			stub := writeStubScript(t, "cat > /dev/null\n"+leaveMarkInDirectory+"\n"+printed(turnSucceeded))
-			backend, err := NewBackend(t.Context(), Config{Kind: kind, Cmd: stub, Dir: dir})
+			engine, err := NewBackend(t.Context(), Config{Kind: kind, Cmd: stub, Dir: dir})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := backend.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil); err != nil {
+			if _, err := engine.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil); err != nil {
 				t.Fatal(err)
 			}
 			assertRanIn(t, dir)

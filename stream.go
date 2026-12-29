@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 type streamResponder struct {
@@ -21,9 +22,9 @@ type streamResponder struct {
 	session string
 }
 
-var _ contracts.ResumeAware = (*streamResponder)(nil)
+var _ backend.ResumeAware = (*streamResponder)(nil)
 
-func (r *streamResponder) Respond(ctx context.Context, message contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
+func (r *streamResponder) Respond(ctx context.Context, message contracts.Prompt, onEvent func(backend.Event)) (string, error) {
 	r.turns.Lock()
 	defer r.turns.Unlock()
 	command := child.Command{Argv: cursorArgv(r.base, r.model, r.ResumeToken()), Dir: r.dir}

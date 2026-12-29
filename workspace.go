@@ -9,7 +9,7 @@ import (
 	"os"
 
 	"github.com/Herrscherd/herrscher-backend-kit/workspace"
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const mcpConfigRelative = ".cursor/mcp.json"
@@ -23,7 +23,7 @@ var (
 
 type workspacePreparer struct{}
 
-func (workspacePreparer) PrepareWorkspace(_ context.Context, session contracts.Workspace) error {
+func (workspacePreparer) PrepareWorkspace(_ context.Context, session backend.Workspace) error {
 	if len(session.Hooks) > 0 {
 		return fmt.Errorf("%w: %s", ErrUnsupportedHook, session.Hooks[0].Event)
 	}
@@ -50,7 +50,7 @@ type mcpEntry struct {
 	Headers map[string]string `json:"headers,omitempty"`
 }
 
-func writeMCPConfig(root *os.Root, servers []contracts.MCPServer) error {
+func writeMCPConfig(root *os.Root, servers []backend.MCPServer) error {
 	document := mcpDocument{MCPServers: make(map[string]mcpEntry, len(servers))}
 	for idx := range servers {
 		server := &servers[idx]
@@ -70,7 +70,7 @@ func writeMCPConfig(root *os.Root, servers []contracts.MCPServer) error {
 	return workspace.WriteFile(root, mcpConfigRelative, content)
 }
 
-func mcpEntryOf(server *contracts.MCPServer) (mcpEntry, error) {
+func mcpEntryOf(server *backend.MCPServer) (mcpEntry, error) {
 	switch {
 	case server.Command != "":
 		return mcpEntry{Command: server.Command, Args: server.Args, Env: server.Env}, nil

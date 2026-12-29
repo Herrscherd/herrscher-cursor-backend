@@ -11,6 +11,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const fakeHangEnv = "HERRSCHER_FAKE_CURSOR_HANG"
@@ -36,7 +37,7 @@ func envWith(command string) func(string) string {
 const listingBody = `printf '%b\n' "Available models" "" "\033[32mauto\033[0m - Auto (current)" "composer-2 - Composer 2 (default)" "gpt-5-mini - GPT-5 mini" "" "Tip: use --model <id> to switch."`
 
 func TestDiscoverParsesListing(t *testing.T) {
-	models, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: envWith(fakeCursorAgent(t, listingBody))})
+	models, err := discover(context.Background(), plugin.DiscoveryAccess{Getenv: envWith(fakeCursorAgent(t, listingBody))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,15 +57,15 @@ func TestDiscoverParsesListing(t *testing.T) {
 
 func TestDiscoverReportsAnAccountToSignIn(t *testing.T) {
 	body := `printf '%s\n' "Error: Authentication required. Run 'agent login' to authenticate." >&2; exit 1`
-	models, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: envWith(fakeCursorAgent(t, body))})
-	if !errors.Is(err, contracts.ErrSignedOut) || models != nil {
+	models, err := discover(context.Background(), plugin.DiscoveryAccess{Getenv: envWith(fakeCursorAgent(t, body))})
+	if !errors.Is(err, plugin.ErrSignedOut) || models != nil {
 		t.Fatalf("discover = %v, %v; want ErrSignedOut", models, err)
 	}
 }
 
 func TestDiscoverOtherFailureIsAnError(t *testing.T) {
 	body := `printf '%s\n' "network down" >&2; exit 3`
-	_, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: envWith(fakeCursorAgent(t, body))})
+	_, err := discover(context.Background(), plugin.DiscoveryAccess{Getenv: envWith(fakeCursorAgent(t, body))})
 	if err == nil {
 		t.Fatal("a failing listing returned no error")
 	}
@@ -72,7 +73,7 @@ func TestDiscoverOtherFailureIsAnError(t *testing.T) {
 
 func TestDiscoverIgnoresStatusAndLabelledNoise(t *testing.T) {
 	body := `printf '%s\n' "Loading models..." "Usage:" "Retrying" "Retrying in 2s" "Warning - rate limited" "Error - quota exceeded" "Tip - run agent login" "Note - see docs" "Models - available" "composer-2 - Composer 2" "gpt-5-mini - GPT-5 mini"`
-	models, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: envWith(fakeCursorAgent(t, body))})
+	models, err := discover(context.Background(), plugin.DiscoveryAccess{Getenv: envWith(fakeCursorAgent(t, body))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +84,7 @@ func TestDiscoverIgnoresStatusAndLabelledNoise(t *testing.T) {
 
 func TestDiscoverKeepsStderrOutOfTheListing(t *testing.T) {
 	body := `printf '%s\n' "stale-model - Stale" >&2; printf '%s\n' "gpt-5-mini - GPT-5 mini"`
-	models, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: envWith(fakeCursorAgent(t, body))})
+	models, err := discover(context.Background(), plugin.DiscoveryAccess{Getenv: envWith(fakeCursorAgent(t, body))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +95,7 @@ func TestDiscoverKeepsStderrOutOfTheListing(t *testing.T) {
 
 func TestDiscoverAcceptsUppercaseModelIDs(t *testing.T) {
 	body := `printf '%s\n' "Claude-Opus-4 - Opus 4" "GPT-5 - GPT 5"`
-	models, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: envWith(fakeCursorAgent(t, body))})
+	models, err := discover(context.Background(), plugin.DiscoveryAccess{Getenv: envWith(fakeCursorAgent(t, body))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +106,7 @@ func TestDiscoverAcceptsUppercaseModelIDs(t *testing.T) {
 
 func TestDiscoverOversizedListingIsAnError(t *testing.T) {
 	body := `head -c 300000 /dev/zero | tr '\0' 'x'`
-	_, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: envWith(fakeCursorAgent(t, body))})
+	_, err := discover(context.Background(), plugin.DiscoveryAccess{Getenv: envWith(fakeCursorAgent(t, body))})
 	if _, ok := errors.AsType[*OutputTooLargeError](err); !ok {
 		t.Fatalf("err = %v, want OutputTooLargeError", err)
 	}
@@ -113,7 +114,7 @@ func TestDiscoverOversizedListingIsAnError(t *testing.T) {
 
 func TestDiscoverEmptyListingListsNothing(t *testing.T) {
 	body := `printf '%s\n' "No models available for this account."`
-	models, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: envWith(fakeCursorAgent(t, body))})
+	models, err := discover(context.Background(), plugin.DiscoveryAccess{Getenv: envWith(fakeCursorAgent(t, body))})
 	if err != nil || len(models) != 0 {
 		t.Fatalf("discover = %v, %v; want empty and no error", models, err)
 	}
@@ -142,7 +143,7 @@ func TestDiscoverStopsWhenDeadlinePasses(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
 	started := time.Now()
-	_, err := discover(ctx, contracts.DiscoveryAccess{Getenv: envWith(command)})
+	_, err := discover(ctx, plugin.DiscoveryAccess{Getenv: envWith(command)})
 	if err == nil {
 		t.Fatal("a hanging listing returned no error")
 	}
@@ -152,7 +153,7 @@ func TestDiscoverStopsWhenDeadlinePasses(t *testing.T) {
 }
 
 func TestDiscoverGatewayOnlyNeverRunsTheCLI(t *testing.T) {
-	access := contracts.DiscoveryAccess{Policy: contracts.PolicyGatewayOnly, Getenv: envWith(filepath.Join(t.TempDir(), "absent"))}
+	access := plugin.DiscoveryAccess{Policy: contracts.PolicyGatewayOnly, Getenv: envWith(filepath.Join(t.TempDir(), "absent"))}
 	models, err := discover(context.Background(), access)
 	if err != nil || len(models) != 0 {
 		t.Fatalf("gateway-only policy ran the CLI: models=%v err=%v", models, err)
@@ -160,7 +161,7 @@ func TestDiscoverGatewayOnlyNeverRunsTheCLI(t *testing.T) {
 }
 
 func TestDiscoverMissingBinaryIsAnError(t *testing.T) {
-	_, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: envWith(filepath.Join(t.TempDir(), "absent"))})
+	_, err := discover(context.Background(), plugin.DiscoveryAccess{Getenv: envWith(filepath.Join(t.TempDir(), "absent"))})
 	if err == nil {
 		t.Fatal("missing binary listed models")
 	}
