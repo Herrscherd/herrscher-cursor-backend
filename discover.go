@@ -8,6 +8,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const (
@@ -18,7 +19,7 @@ const (
 
 var modelIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
-func discover(ctx context.Context, access contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+func discover(ctx context.Context, access plugin.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 	if !access.Policy.Allows(contracts.RouteNative) {
 		return nil, nil
 	}
@@ -28,7 +29,7 @@ func discover(ctx context.Context, access contracts.DiscoveryAccess) ([]contract
 	}
 	output, runErr := child.Command{Argv: []string{command, "models"}}.Capture(ctx, "", child.CaptureLimit)
 	if output.Mentions(authRequiredText) {
-		return nil, contracts.ErrSignedOut
+		return nil, plugin.ErrSignedOut
 	}
 	if runErr != nil {
 		return nil, fmt.Errorf("agent models: %w", runErr)

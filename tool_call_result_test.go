@@ -7,6 +7,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-backend-kit/toolcall"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const ambiguousResult = `{"success":{},"failure":{"message":"boom"}}`
@@ -57,7 +58,7 @@ func TestAbortedFailureNamesTheAbort(t *testing.T) {
 
 func TestAmbiguousResultEmitsNoToolDone(t *testing.T) {
 	events := toolEvents(readTurnEvents(t, readStartedLine, completedLine(readCallWithResult(ambiguousResult))))
-	if len(events) != 1 || events[0].Kind != contracts.BackendKindTool || events[0].ToolCall == nil || events[0].ToolCall.State != contracts.ToolCallStarted {
+	if len(events) != 1 || events[0].Kind != backend.KindTool || events[0].ToolCall == nil || events[0].ToolCall.State != contracts.ToolCallStarted {
 		t.Fatalf("tool events = %+v, want the started call alone, with no tool_done", events)
 	}
 }
@@ -73,14 +74,14 @@ func TestAmbiguousResultFreesTheOpenPlace(t *testing.T) {
 	)
 	events := toolEvents(readTurnEvents(t, lines...))
 	last := events[len(events)-1]
-	if last.Kind != contracts.BackendKindTool || last.ToolCall == nil || last.ToolCall.ID != fmt.Sprintf("call-%d", toolcall.MaxOpen) {
+	if last.Kind != backend.KindTool || last.ToolCall == nil || last.ToolCall.ID != fmt.Sprintf("call-%d", toolcall.MaxOpen) {
 		t.Fatalf("last event = %+v, want call-%d opened in the place freed", last, toolcall.MaxOpen)
 	}
 }
 
 func TestAmbiguousResultLeavesTheIDSeen(t *testing.T) {
 	events := toolEvents(readTurnEvents(t, readStartedLine, completedLine(readCallWithResult(ambiguousResult)), readStartedLine))
-	if len(events) != 2 || events[1].Kind != contracts.BackendKindTool || events[1].ToolCall != nil {
+	if len(events) != 2 || events[1].Kind != backend.KindTool || events[1].ToolCall != nil {
 		t.Fatalf("tool events = %+v, want the repeated start bare after an ambiguous end", events)
 	}
 }
@@ -104,7 +105,7 @@ func TestMalformedResultWarnsOnceAPerTurn(t *testing.T) {
 func TestEndOfAnotherToolEmitsNoToolDone(t *testing.T) {
 	shellEnd := completedLine(`{"shellToolCall":{"args":{"command":"ls"},"result":{"failure":{"exitCode":3,"stderr":"boom"}}}}`)
 	events := toolEvents(readTurnEvents(t, readStartedLine, shellEnd))
-	if len(events) != 1 || events[0].Kind != contracts.BackendKindTool || events[0].ToolCall == nil || events[0].ToolCall.State != contracts.ToolCallStarted {
+	if len(events) != 1 || events[0].Kind != backend.KindTool || events[0].ToolCall == nil || events[0].ToolCall.State != contracts.ToolCallStarted {
 		t.Fatalf("tool events = %+v, want the started read call alone, with no tool_done", events)
 	}
 }
@@ -112,7 +113,7 @@ func TestEndOfAnotherToolEmitsNoToolDone(t *testing.T) {
 func TestEndOfAnotherToolKeepsTheIDSeen(t *testing.T) {
 	shellEnd := completedLine(`{"shellToolCall":{"args":{"command":"ls"},"result":{"success":{}}}}`)
 	events := toolEvents(readTurnEvents(t, readStartedLine, shellEnd, readStartedLine, readSucceededLine))
-	if len(events) != 2 || events[1].Kind != contracts.BackendKindTool || events[1].ToolCall != nil {
+	if len(events) != 2 || events[1].Kind != backend.KindTool || events[1].ToolCall != nil {
 		t.Fatalf("tool events = %+v, want the reused id to start no second call and the later end to emit nothing", events)
 	}
 }
@@ -134,7 +135,7 @@ func TestEndAfterAStartOfTwoToolsEmitsNothing(t *testing.T) {
 	twoTools := `{"type":"tool_call","subtype":"started","call_id":"call-1","tool_call":{"readToolCall":{"args":{"path":"README.md"}},"shellToolCall":{"args":{"command":"ls"}}},"session_id":"s"}`
 	events := toolEvents(readTurnEvents(t, twoTools, readSucceededLine))
 	for i, event := range events {
-		if event.ToolCall != nil || event.Kind == contracts.BackendKindToolDone {
+		if event.ToolCall != nil || event.Kind == backend.KindToolDone {
 			t.Fatalf("event %d = %+v, want no call opened and no tool_done", i, event)
 		}
 	}

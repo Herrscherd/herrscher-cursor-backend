@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-backend-kit/toolcall"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const (
@@ -18,11 +19,11 @@ const (
 	readFailedLine    = `{"type":"tool_call","subtype":"completed","call_id":"call-1","tool_call":{"readToolCall":{"args":{"path":"README.md"},"result":{"error":{"path":"README.md","error":"no such file: README.md\nat /work/tree/stack"}}}},"model_call_id":"m1","session_id":"s","timestamp_ms":2}`
 )
 
-func readTurnEvents(t *testing.T, lines ...string) []contracts.BackendEvent {
+func readTurnEvents(t *testing.T, lines ...string) []backend.Event {
 	t.Helper()
 	input := strings.Join(append(slices.Clone(lines), streamTurnResultLine), "\n") + "\n"
-	var events []contracts.BackendEvent
-	if _, err := readTurn(bufio.NewReader(strings.NewReader(input)), func(e contracts.BackendEvent) {
+	var events []backend.Event
+	if _, err := readTurn(bufio.NewReader(strings.NewReader(input)), func(e backend.Event) {
 		events = append(events, e)
 	}); err != nil {
 		t.Fatal(err)
@@ -30,10 +31,10 @@ func readTurnEvents(t *testing.T, lines ...string) []contracts.BackendEvent {
 	return events
 }
 
-func toolEvents(events []contracts.BackendEvent) []contracts.BackendEvent {
-	var tools []contracts.BackendEvent
+func toolEvents(events []backend.Event) []backend.Event {
+	var tools []backend.Event
 	for i := range events {
-		if events[i].Kind == contracts.BackendKindTool || events[i].Kind == contracts.BackendKindToolDone {
+		if events[i].Kind == backend.KindTool || events[i].Kind == backend.KindToolDone {
 			tools = append(tools, events[i])
 		}
 	}
@@ -53,7 +54,7 @@ func doneCallOf(t *testing.T, tool, result string) contracts.ToolCall {
 	started := fmt.Sprintf(`{"type":"tool_call","subtype":"started","call_id":"call-1","tool_call":{%q:{"args":{"path":"README.md"}}},"session_id":"s"}`, tool)
 	done := completedLine(fmt.Sprintf(`{%q:{"args":{"path":"README.md"},"result":%s}}`, tool, result))
 	events := toolEvents(readTurnEvents(t, started, done))
-	if len(events) != 2 || events[1].Kind != contracts.BackendKindToolDone || events[1].ToolCall == nil {
+	if len(events) != 2 || events[1].Kind != backend.KindToolDone || events[1].ToolCall == nil {
 		t.Fatalf("tool events = %+v, want a start and a tool_done", events)
 	}
 	return *events[1].ToolCall
@@ -65,7 +66,7 @@ func TestStartedToolCallCarriesItsCallID(t *testing.T) {
 		t.Fatalf("tool events = %+v, want one start", events)
 	}
 	start := events[0]
-	if start.Kind != contracts.BackendKindTool || start.Tool != "readToolCall" || start.Detail != "README.md" {
+	if start.Kind != backend.KindTool || start.Tool != "readToolCall" || start.Detail != "README.md" {
 		t.Fatalf("start = %+v, want the tool and detail of the call", start)
 	}
 	want := contracts.ToolCall{ID: "call-1", Tool: "readToolCall", Detail: "README.md", State: contracts.ToolCallStarted}
@@ -123,7 +124,7 @@ func TestSucceededToolCallEmitsToolDone(t *testing.T) {
 		t.Fatalf("tool events = %+v, want a start and a done", events)
 	}
 	done := events[1]
-	if done.Kind != contracts.BackendKindToolDone || done.Tool != "" || done.Detail != "" {
+	if done.Kind != backend.KindToolDone || done.Tool != "" || done.Detail != "" {
 		t.Fatalf("done = %+v, want tool_done with empty tool and detail", done)
 	}
 	want := contracts.ToolCall{ID: "call-1", Tool: "readToolCall", State: contracts.ToolCallSucceeded}
@@ -199,7 +200,7 @@ func TestToolCallEndStatesFollowTheResultOutcome(t *testing.T) {
 
 func TestFailedToolCallEmitsItsFirstLineAsError(t *testing.T) {
 	events := toolEvents(readTurnEvents(t, readStartedLine, readFailedLine))
-	if len(events) != 2 || events[1].Kind != contracts.BackendKindToolDone {
+	if len(events) != 2 || events[1].Kind != backend.KindToolDone {
 		t.Fatalf("tool events = %+v, want a start and a tool_done", events)
 	}
 	want := contracts.ToolCall{ID: "call-1", Tool: "readToolCall", State: contracts.ToolCallFailed, Error: "no such file: README.md"}
@@ -270,7 +271,7 @@ func TestEndWithoutReadableResultEmitsNothing(t *testing.T) {
 
 func TestCallOpenWhenTurnEndsStaysStarted(t *testing.T) {
 	events := toolEvents(readTurnEvents(t, readStartedLine))
-	if len(events) != 1 || events[0].Kind != contracts.BackendKindTool {
+	if len(events) != 1 || events[0].Kind != backend.KindTool {
 		t.Fatalf("tool events = %+v, want the start and no tool_done", events)
 	}
 }
@@ -290,7 +291,7 @@ func TestStartedWithOpenCallIDEmitsBareTool(t *testing.T) {
 	if events[0].ToolCall == nil {
 		t.Fatalf("first start = %+v, want a tracked call", events[0])
 	}
-	if repeat := events[1]; repeat.Kind != contracts.BackendKindTool || repeat.Tool != "readToolCall" || repeat.ToolCall != nil {
+	if repeat := events[1]; repeat.Kind != backend.KindTool || repeat.Tool != "readToolCall" || repeat.ToolCall != nil {
 		t.Fatalf("repeated start = %+v, want a bare tool event", repeat)
 	}
 	want := contracts.ToolCall{ID: "call-1", Tool: "readToolCall", State: contracts.ToolCallSucceeded}
@@ -349,11 +350,11 @@ func TestStartedBeyondTheBoundEmitsBareTool(t *testing.T) {
 		t.Fatalf("tool events = %d, want %d: the overflow call must not get a done", len(events), toolcall.MaxOpen+2)
 	}
 	overflow := events[toolcall.MaxOpen]
-	if overflow.Kind != contracts.BackendKindTool || overflow.Tool != "readToolCall" || overflow.ToolCall != nil {
+	if overflow.Kind != backend.KindTool || overflow.Tool != "readToolCall" || overflow.ToolCall != nil {
 		t.Fatalf("overflow start = %+v, want a bare tool event", overflow)
 	}
 	last := events[len(events)-1]
-	if last.Kind != contracts.BackendKindToolDone || last.ToolCall == nil || last.ToolCall.ID != "call-0" {
+	if last.Kind != backend.KindToolDone || last.ToolCall == nil || last.ToolCall.ID != "call-0" {
 		t.Fatalf("last event = %+v, want the done of call-0", last)
 	}
 }
@@ -363,7 +364,7 @@ func TestFinishedCallIDComingBackStaysBare(t *testing.T) {
 	if len(events) != 3 {
 		t.Fatalf("tool events = %+v, want a start, a done and a bare start", events)
 	}
-	if returning := events[2]; returning.Kind != contracts.BackendKindTool || returning.Tool != "readToolCall" || returning.ToolCall != nil {
+	if returning := events[2]; returning.Kind != backend.KindTool || returning.Tool != "readToolCall" || returning.ToolCall != nil {
 		t.Fatalf("returning start = %+v, want a bare tool event", returning)
 	}
 }
@@ -382,10 +383,10 @@ func TestCallIDSeenBeyondTheBoundStaysBare(t *testing.T) {
 	if len(events) != toolcall.MaxSeen+2 {
 		t.Fatalf("tool events = %d, want %d: the start past the seen bound must not open, and its done must not emit", len(events), toolcall.MaxSeen+2)
 	}
-	if freed := events[toolcall.MaxSeen]; freed.Kind != contracts.BackendKindToolDone || freed.ToolCall == nil || freed.ToolCall.ID != "call-0" {
+	if freed := events[toolcall.MaxSeen]; freed.Kind != backend.KindToolDone || freed.ToolCall == nil || freed.ToolCall.ID != "call-0" {
 		t.Fatalf("freed done = %+v, want the done of call-0", freed)
 	}
-	if beyond := events[toolcall.MaxSeen+1]; beyond.Kind != contracts.BackendKindTool || beyond.Tool != "readToolCall" || beyond.ToolCall != nil {
+	if beyond := events[toolcall.MaxSeen+1]; beyond.Kind != backend.KindTool || beyond.Tool != "readToolCall" || beyond.ToolCall != nil {
 		t.Fatalf("start beyond the seen bound = %+v, want a bare tool event", beyond)
 	}
 }
@@ -406,13 +407,13 @@ func TestStartRefusedByTheOpenBoundStaysBareAfterAPlaceFrees(t *testing.T) {
 	if len(events) != toolcall.MaxOpen+3 {
 		t.Fatalf("tool events = %d, want %d: the refused start stays bare after a place frees", len(events), toolcall.MaxOpen+3)
 	}
-	if first := events[toolcall.MaxOpen]; first.Kind != contracts.BackendKindTool || first.ToolCall != nil {
+	if first := events[toolcall.MaxOpen]; first.Kind != backend.KindTool || first.ToolCall != nil {
 		t.Fatalf("refused start = %+v, want a bare tool event", first)
 	}
-	if done := events[toolcall.MaxOpen+1]; done.Kind != contracts.BackendKindToolDone || done.ToolCall == nil || done.ToolCall.ID != "call-0" {
+	if done := events[toolcall.MaxOpen+1]; done.Kind != backend.KindToolDone || done.ToolCall == nil || done.ToolCall.ID != "call-0" {
 		t.Fatalf("freed done = %+v, want the done of call-0", done)
 	}
-	if repeat := events[toolcall.MaxOpen+2]; repeat.Kind != contracts.BackendKindTool || repeat.ToolCall != nil {
+	if repeat := events[toolcall.MaxOpen+2]; repeat.Kind != backend.KindTool || repeat.ToolCall != nil {
 		t.Fatalf("repeated refused start = %+v, want a bare tool event", repeat)
 	}
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-backend-kit/toolcall"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 func withCallID(line, id string) string {
@@ -67,7 +68,7 @@ func TestNoBoundWarningWhileNoStartIsRefused(t *testing.T) {
 func TestCallIDBeyondTheByteBoundNeverOpensACall(t *testing.T) {
 	id := strings.Repeat("é", toolcall.MaxIDBytes/2) + "x"
 	tools := toolEvents(readTurnEvents(t, withCallID(readStartedLine, id), withCallID(readSucceededLine, id)))
-	if len(tools) != 1 || tools[0].Kind != contracts.BackendKindTool || tools[0].Tool != "readToolCall" || tools[0].ToolCall != nil {
+	if len(tools) != 1 || tools[0].Kind != backend.KindTool || tools[0].Tool != "readToolCall" || tools[0].ToolCall != nil {
 		t.Fatalf("tool events = %+v, want the start alone as a bare tool event", tools)
 	}
 }
@@ -79,7 +80,7 @@ func TestCallIDAtTheByteBoundOpensACall(t *testing.T) {
 		t.Fatalf("tool events = %+v, want a started call for an id of %d bytes", tools, toolcall.MaxIDBytes)
 	}
 	want := contracts.ToolCall{ID: id, Tool: "readToolCall", State: contracts.ToolCallSucceeded}
-	if tools[1].Kind != contracts.BackendKindToolDone || tools[1].ToolCall == nil || encoded(t, *tools[1].ToolCall) != encoded(t, want) {
+	if tools[1].Kind != backend.KindToolDone || tools[1].ToolCall == nil || encoded(t, *tools[1].ToolCall) != encoded(t, want) {
 		t.Fatalf("done = %+v, want %+v", tools[1], want)
 	}
 }
@@ -155,7 +156,7 @@ func TestToolNameBeyondTheByteBoundNeverOpensACall(t *testing.T) {
 		t.Fatalf("tool events = %+v, want the bare start of the long name and the bare later start, and no done", tools)
 	}
 	for i := range tools {
-		if tools[i].Kind != contracts.BackendKindTool || tools[i].ToolCall != nil {
+		if tools[i].Kind != backend.KindTool || tools[i].ToolCall != nil {
 			t.Fatalf("event %d = %+v, want a bare tool event", i, tools[i])
 		}
 	}
@@ -178,7 +179,7 @@ func TestMultibyteToolNameBeyondTheByteBoundNeverOpensACall(t *testing.T) {
 		t.Fatalf("tool events = %+v, want the bare start of the long name and the bare later start, and no done", tools)
 	}
 	for i := range tools {
-		if tools[i].Kind != contracts.BackendKindTool || tools[i].ToolCall != nil {
+		if tools[i].Kind != backend.KindTool || tools[i].ToolCall != nil {
 			t.Fatalf("event %d = %+v, want a bare tool event", i, tools[i])
 		}
 	}

@@ -2,21 +2,21 @@ package cursor
 
 import (
 	"github.com/Herrscherd/herrscher-backend-kit/workspace"
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const loginIssuer = "cursor.com"
 
-func backendDeclaration() *contracts.BackendDeclaration {
-	return &contracts.BackendDeclaration{
-		Login: contracts.LoginDeclaration{
+func backendDeclaration() *backend.Declaration {
+	return &backend.Declaration{
+		Login: backend.LoginDeclaration{
 			Command: []string{defaultCmd, "login"},
-			Form:    contracts.LoginBrowser,
+			Form:    backend.LoginBrowser,
 			Issuer:  loginIssuer,
 		},
 		Status:    []string{defaultCmd, "status"},
 		Workspace: workspacePreparer{},
-		Owned: contracts.OwnedPaths{
+		Owned: backend.OwnedPaths{
 			Worktree:    []string{mcpConfigRelative, workspace.AgentsFile},
 			Overwritten: []string{workspace.AgentsFile},
 		},

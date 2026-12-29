@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher-backend-kit/child"
 	"github.com/Herrscherd/herrscher-backend-kit/prompt"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 // Config configures a Cursor Agent backend. A zero Kind is derived from Stream.
@@ -130,7 +131,7 @@ func resolveBackend(config Config) BackendKind {
 //
 // It returns an [*UnknownBackendKindError] when Config.Kind is neither zero nor
 // a defined kind.
-func NewBackend(_ context.Context, config Config) (contracts.Backend, error) {
+func NewBackend(_ context.Context, config Config) (backend.Backend, error) {
 	base := child.SplitCommand(config.Cmd, defaultCmd)
 	stderr := diagnosticsOutput(config)
 	kind := resolveBackend(config)
@@ -167,7 +168,7 @@ func (e *OutputTooLargeError) Error() string {
 	return fmt.Sprintf("cursor output is longer than %d bytes", e.Limit)
 }
 
-func (o *oneShotResponder) Respond(ctx context.Context, message contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
+func (o *oneShotResponder) Respond(ctx context.Context, message contracts.Prompt, _ func(backend.Event)) (string, error) {
 	command := child.Command{Argv: baseArgv(o.base, "json", o.model, ""), Dir: o.dir}
 	run, err := command.Start(ctx, turnInput(message), o.stderr)
 	if err != nil {
@@ -288,7 +289,7 @@ type turnState struct {
 	tools toolCallTracker
 }
 
-func readTurn(reader *bufio.Reader, onEvent func(contracts.BackendEvent)) (turnResult, error) {
+func readTurn(reader *bufio.Reader, onEvent func(backend.Event)) (turnResult, error) {
 	var skipped int
 	var state turnState
 	for {
@@ -317,7 +318,7 @@ type lineOutcome struct {
 	isUnparsable bool
 }
 
-func consumeLine(line []byte, onEvent func(contracts.BackendEvent), state *turnState) lineOutcome {
+func consumeLine(line []byte, onEvent func(backend.Event), state *turnState) lineOutcome {
 	var event cursorEvent
 	if json.Unmarshal(line, &event) != nil {
 		return lineOutcome{isUnparsable: len(bytes.TrimSpace(line)) != 0}
@@ -326,7 +327,7 @@ func consumeLine(line []byte, onEvent func(contracts.BackendEvent), state *turnS
 	return lineOutcome{turn: turn, isDone: isDone}
 }
 
-func applyEvent(event cursorEvent, onEvent func(contracts.BackendEvent), state *turnState) (turnResult, bool) {
+func applyEvent(event cursorEvent, onEvent func(backend.Event), state *turnState) (turnResult, bool) {
 	switch event.Type {
 	case "assistant":
 		emitAssistantText(event, onEvent, &state.texts)
@@ -343,24 +344,24 @@ func applyEvent(event cursorEvent, onEvent func(contracts.BackendEvent), state *
 	return turnResult{}, false
 }
 
-func emitAssistantText(event cursorEvent, onEvent func(contracts.BackendEvent), texts *turnTexts) {
+func emitAssistantText(event cursorEvent, onEvent func(backend.Event), texts *turnTexts) {
 	for _, block := range event.Message.Content {
 		if block.Type == "text" && strings.TrimSpace(block.Text) != "" {
-			emit(onEvent, contracts.BackendEvent{Kind: "text", Detail: texts.nextTextDetail(block.Text)})
+			emit(onEvent, backend.Event{Kind: "text", Detail: texts.nextTextDetail(block.Text)})
 		}
 	}
 }
 
-func emitToolCall(event cursorEvent, onEvent func(contracts.BackendEvent), tools *toolCallTracker) {
+func emitToolCall(event cursorEvent, onEvent func(backend.Event), tools *toolCallTracker) {
 	tool := readStartedTool(event.ToolCall)
-	started := contracts.BackendEvent{Kind: eventKindTool, Tool: tool.name, Detail: tool.detail}
+	started := backend.Event{Kind: eventKindTool, Tool: tool.name, Detail: tool.detail}
 	if tools.Begin(event.CallID, tool.name) {
 		started.ToolCall = &contracts.ToolCall{ID: event.CallID, Tool: tool.name, Detail: tool.detail, Command: tool.command, State: contracts.ToolCallStarted}
 	}
 	emit(onEvent, started)
 }
 
-func emitToolDone(event cursorEvent, onEvent func(contracts.BackendEvent), tools *toolCallTracker) {
+func emitToolDone(event cursorEvent, onEvent func(backend.Event), tools *toolCallTracker) {
 	tool, open := tools.Finish(event.CallID)
 	if !open {
 		return
@@ -372,19 +373,19 @@ func emitToolDone(event cursorEvent, onEvent func(contracts.BackendEvent), tools
 	if reading != resultRead {
 		return
 	}
-	emit(onEvent, contracts.BackendEvent{Kind: contracts.BackendKindToolDone, ToolCall: &contracts.ToolCall{ID: event.CallID, Tool: tool, State: result.state, Error: result.reason}})
+	emit(onEvent, backend.Event{Kind: backend.KindToolDone, ToolCall: &contracts.ToolCall{ID: event.CallID, Tool: tool, State: result.state, Error: result.reason}})
 }
 
-func finishTurn(event cursorEvent, onEvent func(contracts.BackendEvent)) turnResult {
+func finishTurn(event cursorEvent, onEvent func(backend.Event)) turnResult {
 	turn := turnResult{Text: event.Result, SessionID: event.SessionID, IsError: event.IsError}
 	if event.IsError {
 		turn.ErrMsg = event.Result
 	}
-	emit(onEvent, contracts.BackendEvent{Kind: "result", IsError: event.IsError})
+	emit(onEvent, backend.Event{Kind: "result", IsError: event.IsError})
 	return turn
 }
 
-func emit(onEvent func(contracts.BackendEvent), event contracts.BackendEvent) {
+func emit(onEvent func(backend.Event), event backend.Event) {
 	if onEvent != nil {
 		onEvent(event)
 	}

@@ -9,13 +9,15 @@ import (
 
 	"github.com/Herrscherd/herrscher-backend-kit/assets"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 // ErrInvalidSetting reports a setting whose value the factory cannot read.
 var ErrInvalidSetting = errors.New("invalid cursor setting")
 
 func init() {
-	contracts.Register(contracts.Plugin{
+	plugin.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{
 			Kind:        "cursor",
 			DisplayName: "Cursor",
@@ -43,7 +45,7 @@ func init() {
 		UI:          assets.Folder{Files: uiFiles, Name: "ui"},
 		Discover:    discover,
 		Probe:       probe,
-		Backend: func(ctx context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
+		Backend: func(ctx context.Context, cfg contracts.PluginConfig) (backend.Backend, error) {
 			kind, err := backendKindSetting(cfg)
 			if err != nil {
 				return nil, err
