@@ -127,9 +127,9 @@ func wireToolName(name string) string {
 }
 
 func mcpToolName(args map[string]any) string {
-	server, _ := args["providerIdentifier"].(string)
-	tool, _ := args["toolName"].(string)
-	if server == "" || tool == "" {
+	server, hasServer := args["providerIdentifier"].(string)
+	tool, hasTool := args["toolName"].(string)
+	if !hasServer || !hasTool || server == "" || tool == "" {
 		return mcpWireToolName
 	}
 	return mcpCanonicalPrefix + server + "__" + tool
