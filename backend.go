@@ -415,6 +415,9 @@ func readStartedTool(call map[string]json.RawMessage) startedTool {
 	if json.Unmarshal(entry.body, &parsed) != nil {
 		return startedTool{name: entry.name}
 	}
+	if entry.name == mcpWireToolName {
+		return startedTool{name: mcpToolName(parsed.Args)}
+	}
 	return startedTool{name: entry.name, detail: toolCallSummary(parsed.Args), command: shellCommand(entry.name, parsed.Args)}
 }
 
