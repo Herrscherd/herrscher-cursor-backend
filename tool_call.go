@@ -21,6 +21,8 @@ const (
 	toolResultSpawnError       = "spawnError"
 	toolResultPermissionDenied = "permissionDenied"
 	shellToolName              = "shellToolCall"
+	mcpWireToolName            = "mcpToolCall"
+	mcpCanonicalPrefix         = "mcp__"
 )
 
 var wholeNumber = regexp.MustCompile(`^(0|-?[1-9]\d*)$`)
@@ -82,7 +84,7 @@ func toolCallResult(call map[string]json.RawMessage, startTool string) (toolResu
 	if !ok {
 		return toolResult{}, resultAbsent
 	}
-	if entry.name != startTool {
+	if entry.name != wireToolName(startTool) {
 		return toolResult{}, resultMalformed
 	}
 	var parsed struct {
@@ -115,6 +117,22 @@ func failureReason(tool, outcome string, value json.RawMessage) string {
 		return boundRunes(firstLine(orDefault(shellFailureText(outcome, value), outcome)))
 	}
 	return boundRunes(firstLine(orDefault(failureText(value), outcome)))
+}
+
+func wireToolName(name string) string {
+	if strings.HasPrefix(name, mcpCanonicalPrefix) {
+		return mcpWireToolName
+	}
+	return name
+}
+
+func mcpToolName(args map[string]any) string {
+	server, _ := args["providerIdentifier"].(string)
+	tool, _ := args["toolName"].(string)
+	if server == "" || tool == "" {
+		return mcpWireToolName
+	}
+	return mcpCanonicalPrefix + server + "__" + tool
 }
 
 func isShellOutcome(outcome string) bool {
