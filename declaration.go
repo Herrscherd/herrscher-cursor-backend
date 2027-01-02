@@ -20,5 +20,10 @@ func backendDeclaration() *backend.Declaration {
 			Worktree:    []string{mcpConfigRelative, workspace.AgentsFile},
 			Overwritten: []string{workspace.AgentsFile},
 		},
+		MCPFiles: backend.MCPFilesDeclaration{
+			User:     mcpConfigRelative,
+			Worktree: mcpConfigRelative,
+			Section:  "mcpServers",
+		},
 	}
 }

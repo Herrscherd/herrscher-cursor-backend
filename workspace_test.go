@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-backend-kit/workspace"
@@ -188,5 +189,16 @@ func TestOwnedPathsAreTheFilesThePreparerWrites(t *testing.T) {
 	want := []string{mcpConfigRelative, workspace.AgentsFile}
 	if got := backendDeclaration().Owned.Worktree; !slices.Equal(got, want) {
 		t.Fatalf("Owned.Worktree = %v, want %v", got, want)
+	}
+}
+
+func TestDeclaredMCPFileHoldsTheServersUnderTheDeclaredSection(t *testing.T) {
+	declared := backendDeclaration().MCPFiles
+	dir := t.TempDir()
+	if err := prepareInto(t, dir, backend.Workspace{Servers: []backend.MCPServer{{Name: "docs", Command: "docs-mcp"}}}); err != nil {
+		t.Fatalf("PrepareWorkspace: %v", err)
+	}
+	if raw := mustRead(t, filepath.Join(dir, declared.Worktree)); !strings.Contains(raw, declared.Section) || !strings.Contains(raw, "docs-mcp") {
+		t.Fatalf("%s =\n%s\nwant docs-mcp under %s", declared.Worktree, raw, declared.Section)
 	}
 }
