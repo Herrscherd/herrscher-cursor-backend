@@ -39,7 +39,8 @@ func TestMCPStartCarriesTheCanonicalNameAndNoDetail(t *testing.T) {
 }
 
 func TestMCPArgumentsNeverLeaveTheBackend(t *testing.T) {
-	events := readTurnEvents(t,
+	events := readTurnEvents(
+		t,
 		mcpStartedLine(mcpTestArgs),
 		mcpCompletedLine(`{"error":{"message":"denied by the server"}}`),
 	)
@@ -108,7 +109,8 @@ func TestMCPWithoutServerOrToolKeepsTheRawName(t *testing.T) {
 }
 
 func TestMCPResultNamingAnotherToolIsMalformed(t *testing.T) {
-	events := toolEvents(readTurnEvents(t,
+	events := toolEvents(readTurnEvents(
+		t,
 		mcpStartedLine(mcpTestArgs),
 		completedLine(`{"readToolCall":{"args":{"path":"README.md"},"result":{"success":{}}}}`),
 	))

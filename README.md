@@ -65,6 +65,12 @@ The first start refused by each bound in a turn logs one `slog.Warn` per bound
 and per turn, with the attributes `bound` (`max_open` or `max_seen`) and
 `limit`.
 
+A start whose tool key is `mcpToolCall` names its call `mcp__<server>__<tool>`
+when its args hold `providerIdentifier` and `toolName` as non-empty text, and
+keeps `mcpToolCall` otherwise. Such a call has an empty `Detail` and `Command`,
+and its args never leave the backend. Its finish is recognised under the
+`mcpToolCall` key the CLI sends, and emits the same name as its start.
+
 A `tool_call` line in the `completed` state emits only for an ID in the open
 set. It frees that place, the ID stays seen, and a repeated or unknown finish
 emits nothing. Its result then decides what it emits:
